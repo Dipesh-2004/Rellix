@@ -1,0 +1,113 @@
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from ..db import get_db
+from ..models import RefreshToken, User
+from ..schemas.auth import AuthOut, LoginIn, RefreshIn, SignupIn, UserOut
+from ..security import (
+    as_utc,
+    create_access_token,
+    hash_password,
+    hash_token,
+    new_refresh_token,
+    utcnow,
+    verify_password,
+)
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def issue_tokens(db: Session, user: User) -> AuthOut:
+    """Create an access token and a refresh token for this user and save the refresh hash."""
+    access, expires_in = create_access_token(user.id, user.role)
+    raw, token_hash, expires_at = new_refresh_token()
+    db.add(RefreshToken(user_id=user.id, token_hash=token_hash, expires_at=expires_at))
+    db.commit()
+    return AuthOut(
+        access_token=access,
+        refresh_token=raw,
+        expires_in=expires_in,
+        user=UserOut.model_validate(user),
+    )
+
+
+@router.post("/signup", response_model=AuthOut, status_code=status.HTTP_201_CREATED)
+def signup(body: SignupIn, db: Session = Depends(get_db)):
+    email = body.email.lower()
+
+    if db.scalar(select(User.id).where(func.lower(User.email) == email)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists.")
+    if db.scalar(select(User.id).where(func.lower(User.username) == body.username.lower())):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That username is taken.")
+
+    user = User(username=body.username, email=email, password_hash=hash_password(body.password))
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError:
+        # Two sign-ups racing for the same name: the database's unique rules catch it.
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "That username or email is already in use.")
+
+    db.refresh(user)
+    return issue_tokens(db, user)
+
+
+@router.post("/login", response_model=AuthOut)
+def login(body: LoginIn, db: Session = Depends(get_db)):
+    ident = body.identifier.strip().lower()
+    user = db.scalar(
+        select(User).where(or_(func.lower(User.email) == ident, func.lower(User.username) == ident))
+    )
+    ok = verify_password(body.password, user.password_hash if user else None)
+
+    # One message for "no such account" and "wrong password", so it can't be used to find accounts.
+    if not user or not ok:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email, username or password is incorrect.")
+    if user.status == "suspended":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is suspended.")
+    if user.status != "active":
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email, username or password is incorrect.")
+
+    user.last_login_at = utcnow()
+    return issue_tokens(db, user)
+
+
+@router.post("/refresh", response_model=AuthOut)
+def refresh(body: RefreshIn, db: Session = Depends(get_db)):
+    invalid = HTTPException(status.HTTP_401_UNAUTHORIZED, "Your session has expired. Sign in again.")
+    row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(body.refresh_token)))
+    if row is None:
+        raise invalid
+
+    now = utcnow()
+    if row.revoked_at is not None:
+        # A token that was already used is being used again. Either the browser has a bug or the
+        # token was stolen. Revoke every session for this member so a thief's copy stops working too.
+        db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == row.user_id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        db.commit()
+        raise invalid
+    if as_utc(row.expires_at) <= now:
+        raise invalid
+
+    user = db.get(User, row.user_id)
+    if user is None or user.status != "active":
+        raise invalid
+
+    row.revoked_at = now  # each refresh token works only once
+    return issue_tokens(db, user)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(body: RefreshIn, db: Session = Depends(get_db)):
+    row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(body.refresh_token)))
+    if row is not None and row.revoked_at is None:
+        row.revoked_at = utcnow()
+        db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
