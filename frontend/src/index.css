@@ -5,12 +5,14 @@
   --color-surface: #141210;
   --color-surface-2: #1A1714;
   --color-line: #2A2521;
+  --color-line-strong: #3A342E;
   --color-ink: #F2EDE6;
   --color-ink-soft: #CFC8BE;
   --color-muted: #9C948A;
   --color-accent: #D6F24A;
   --color-accent-ink: #11140A;
   --color-glow: #E8541E;
+  --color-danger: #FF8A6B;
   --font-sans: "Hanken Grotesk", system-ui, sans-serif;
 }
 
@@ -31,6 +33,7 @@ body {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
+
 @layer components {
   .gutter {
     padding-inline: clamp(1rem, 4vw, 3.5rem);
