@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
 
-// useApi('/movies/trending') -> { data, error, loading }
-// Pass null as the path to do nothing (for example, when there is nothing to search for yet).
-export function useApi(path) {
+
+export function useApi(path, token) {
   const [state, setState] = useState({ data: null, error: null, loading: Boolean(path) })
 
   useEffect(() => {
@@ -15,7 +14,7 @@ export function useApi(path) {
     let active = true
     setState((s) => ({ ...s, loading: true, error: null }))
 
-    api(path)
+    api(path, token ? { token } : undefined)
       .then((data) => active && setState({ data, error: null, loading: false }))
       .catch((error) => active && setState({ data: null, error, loading: false }))
 
@@ -23,7 +22,7 @@ export function useApi(path) {
     return () => {
       active = false
     }
-  }, [path])
+  }, [path, token])
 
   return state
 }

@@ -1,7 +1,9 @@
-import { useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
+import LogFilmDialog from '../components/diary/LogFilmDialog.jsx'
+import { useAuth } from '../auth/AuthContext.jsx'
 import { useApi } from '../lib/useApi.js'
 
 function initials(name) {
@@ -56,18 +58,30 @@ function PageSkeleton() {
 export default function Movie() {
   const { id } = useParams()
   const { data: movie, error, loading } = useApi(`/movies/${id}`)
+  const { user } = useAuth()
+  const navigate = useNavigate()
+
+  const [logOpen, setLogOpen] = useState(false)
+  const [justLogged, setJustLogged] = useState(false)
 
   useEffect(() => {
     document.title = movie ? `${movie.title} | Reelix` : 'Reelix'
   }, [movie])
 
-  const facts = movie
-    ? [movie.year, movie.director && null, movie.runtime_min && `${movie.runtime_min} min`].filter(Boolean)
-    : []
+  // Moving to another film hides the "Added" message from the previous one.
+  useEffect(() => setJustLogged(false), [id])
+
+  function openLog() {
+    if (!user) {
+      navigate('/signin')
+      return
+    }
+    setLogOpen(true)
+  }
 
   return (
     <>
-      {/* Blurred backdrop behind the top of the page */}
+      {/* Dimmed backdrop behind the top of the page */}
       <div className="relative overflow-hidden">
         {movie?.backdrop_url && (
           <img
@@ -134,8 +148,12 @@ export default function Movie() {
                   <p className="m-0 mt-6 max-w-[560px] text-[17px] leading-[1.6] text-ink-soft">{movie.overview}</p>
                 )}
 
-                <div className="mt-8 flex flex-wrap gap-3">
-                  <button type="button" className="h-[52px] cursor-pointer rounded-full border-0 bg-accent px-8 text-base font-bold text-accent-ink">
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={openLog}
+                    className="h-[52px] cursor-pointer rounded-full border-0 bg-accent px-8 text-base font-bold text-accent-ink"
+                  >
                     Log this film
                   </button>
                   <button type="button" className="inline-flex h-[52px] cursor-pointer items-center gap-2.5 rounded-full border border-ink/35 bg-bg/40 px-7 text-base font-semibold text-ink">
@@ -145,6 +163,12 @@ export default function Movie() {
                     Watchlist
                   </button>
                 </div>
+
+                {justLogged && (
+                  <p role="status" className="mt-4 text-[15px] text-accent">
+                    Added to your diary. <Link to="/diary" className="font-semibold underline">View diary</Link>
+                  </p>
+                )}
               </div>
 
               <aside aria-label="Ratings" className="min-w-0 max-w-[360px] flex-1 basis-[300px] rounded-[20px] border border-line bg-surface/90 p-6">
@@ -185,6 +209,18 @@ export default function Movie() {
             </section>
           )}
         </main>
+      )}
+
+      {movie && (
+        <LogFilmDialog
+          movie={movie}
+          open={logOpen}
+          onClose={() => setLogOpen(false)}
+          onSaved={() => {
+            setLogOpen(false)
+            setJustLogged(true)
+          }}
+        />
       )}
 
       <footer className="gutter flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-6 text-[13px] text-muted">
