@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     refresh_token_days: int = 30
     frontend_origin: str = "http://localhost:5173"
 
+    # Movie data. Optional so the rest of the app still starts without it.
+    tmdb_read_token: str = ""
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, v: str) -> str:

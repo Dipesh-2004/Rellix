@@ -5,9 +5,23 @@ import DiaryCard from '../components/diary/DiaryCard.jsx'
 import MovieCard from '../components/movie/MovieCard.jsx'
 import CollectionCard from '../components/lists/CollectionCard.jsx'
 import SiteFooter from '../components/layout/SiteFooter.jsx'
-import { curatedLists, diaryPreview, trending } from '../data/sample.js'
+import { useApi } from '../lib/useApi.js'
+import { curatedLists, diaryPreview } from '../data/sample.js'
+
+// A grey placeholder card shown while the real films are loading.
+function PosterSkeleton() {
+  return (
+    <div className="w-[220px] flex-none" aria-hidden="true">
+      <div className="aspect-[2/3] animate-pulse rounded-2xl border border-line bg-surface-2" />
+      <div className="mt-3.5 h-4 w-3/4 animate-pulse rounded bg-surface-2" />
+      <div className="mt-2 h-3 w-1/3 animate-pulse rounded bg-surface-2" />
+    </div>
+  )
+}
 
 export default function Home() {
+  const { data: trending, error, loading } = useApi('/movies/trending')
+
   return (
     <>
       <Hero />
@@ -42,7 +56,13 @@ export default function Home() {
         linkTo="/movies"
         linkLabel="Explore all"
       >
-        {trending.map((movie, i) => (
+        {loading && Array.from({ length: 6 }, (_, i) => <PosterSkeleton key={i} />)}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            Couldn’t load trending films. {error.message}
+          </p>
+        )}
+        {trending?.map((movie, i) => (
           <MovieCard key={movie.id} movie={movie} rank={i + 1} />
         ))}
       </Section>

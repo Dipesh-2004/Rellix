@@ -72,6 +72,13 @@ export function AuthProvider({ children }) {
     [applySession],
   )
 
+  const resetPassword = useCallback(
+    async (token, password) => {
+      applySession(await api('/auth/password/reset', { method: 'POST', body: { token, password } }))
+    },
+    [applySession],
+  )
+
   const signOut = useCallback(async () => {
     const stored = readRefresh()
     setUser(null)
@@ -87,8 +94,8 @@ export function AuthProvider({ children }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, accessToken, loading, signUp, signIn, signOut }),
-    [user, accessToken, loading, signUp, signIn, signOut],
+    () => ({ user, accessToken, loading, signUp, signIn, resetPassword, signOut }),
+    [user, accessToken, loading, signUp, signIn, resetPassword, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

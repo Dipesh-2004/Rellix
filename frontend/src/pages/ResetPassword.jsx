@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext.jsx'
+import { api } from '../lib/api.js'
 import TextField from '../components/auth/TextField.jsx'
 import PasswordField from '../components/auth/PasswordField.jsx'
 
-const submitClass = 'h-[52px] cursor-pointer rounded-full border-0 bg-accent text-base font-bold text-accent-ink'
+const submitClass =
+  'h-[52px] cursor-pointer rounded-full border-0 bg-accent text-base font-bold text-accent-ink disabled:cursor-wait disabled:opacity-60'
 
 // Screen 1: ask for a reset link by email.
 function RequestLink() {
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault()
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
       setError('Enter a valid email address.')
@@ -19,8 +23,16 @@ function RequestLink() {
       return
     }
     setError('')
-    // Next step: send the email to the backend (POST /auth/password/forgot).
-    setSent(true)
+    setSubmitting(true)
+    try {
+      await api('/auth/password/forgot', { method: 'POST', body: { email: email.trim() } })
+      setSent(true)
+    } catch (err) {
+      setError(err.message)
+      setSent(false)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -42,8 +54,8 @@ function RequestLink() {
           onChange={(e) => setEmail(e.target.value)}
           error={error}
         />
-        <button type="submit" className={submitClass}>
-          Send reset link
+        <button type="submit" disabled={submitting} className={submitClass}>
+          {submitting ? 'Sending…' : 'Send reset link'}
         </button>
       </form>
 
@@ -58,21 +70,50 @@ function RequestLink() {
 
 // Screen 2: opened from the email link. The token comes from the address bar.
 function ChooseNewPassword({ token }) {
+  const { resetPassword } = useAuth()
+  const navigate = useNavigate()
+
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [errors, setErrors] = useState({})
+  const [expired, setExpired] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault()
     const next = {}
     if (password.length < 8) next.password = 'Use at least 8 characters.'
     if (confirm !== password) next.confirm = 'The passwords do not match.'
     setErrors(next)
+    if (Object.keys(next).length > 0) return
 
-    if (Object.keys(next).length === 0) {
-      // Next step: send the token and new password to the backend (POST /auth/password/reset).
-      console.log('Ready to save a new password for token', token)
+    setSubmitting(true)
+    try {
+      await resetPassword(token, password)
+      navigate('/')
+    } catch (err) {
+      if (err.status === 400) setExpired(true)
+      else setErrors({ form: err.message })
+    } finally {
+      setSubmitting(false)
     }
+  }
+
+  if (expired) {
+    return (
+      <>
+        <h2 className="m-0 text-[26px] font-extrabold tracking-[-0.02em]">This link has expired</h2>
+        <p className="mt-2.5 text-[15px] text-ink-soft">
+          Reset links work once and only for a short time. Request a new one to continue.
+        </p>
+        <Link
+          to="/reset-password"
+          className="mt-6 inline-flex h-[52px] items-center rounded-full bg-accent px-8 text-base font-bold text-accent-ink"
+        >
+          Request a new link
+        </Link>
+      </>
+    )
   }
 
   return (
@@ -102,8 +143,15 @@ function ChooseNewPassword({ token }) {
           onChange={(e) => setConfirm(e.target.value)}
           error={errors.confirm}
         />
-        <button type="submit" className={submitClass}>
-          Save password
+
+        {errors.form && (
+          <div role="alert" className="rounded-xl border border-danger px-4 py-3 text-sm text-danger">
+            {errors.form}
+          </div>
+        )}
+
+        <button type="submit" disabled={submitting} className={submitClass}>
+          {submitting ? 'Saving…' : 'Save password'}
         </button>
       </form>
     </>

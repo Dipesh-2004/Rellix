@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_db
-from .routers import auth, users
+from .routers import auth, movies, password, search, users
 
 settings = get_settings()
 
@@ -19,7 +19,10 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(password.router)
 app.include_router(users.router)
+app.include_router(movies.router)
+app.include_router(search.router)
 
 
 @app.get("/health", tags=["meta"])

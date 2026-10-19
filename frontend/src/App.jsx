@@ -1,5 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import Home from './pages/Home.jsx'
+import Search from './pages/Search.jsx'
+import Movie from './pages/Movie.jsx'
 import SignIn from './pages/SignIn.jsx'
 import SignUp from './pages/SignUp.jsx'
 import ResetPassword from './pages/ResetPassword.jsx'
@@ -9,6 +11,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/search" element={<Search />} />
+      <Route path="/movie/:id" element={<Movie />} />
       <Route path="/signin" element={<SignIn />} />
       <Route path="/signup" element={<SignUp />} />
       <Route path="/reset-password" element={<ResetPassword />} />

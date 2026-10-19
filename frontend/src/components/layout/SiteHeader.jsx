@@ -1,4 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
+import { useAuth } from '../../auth/AuthContext.jsx'
 
 const navLinks = [
   { to: '/movies', label: 'Movies' },
@@ -11,6 +12,8 @@ const navLinks = [
 // transparent: sits over the hero glow on Home, with no bottom border.
 // Other pages use the default, which has a thin bottom line.
 export default function SiteHeader({ transparent = false }) {
+  const { user, loading, signOut } = useAuth()
+
   return (
     <header
       className={`gutter relative z-20 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-5 ${
@@ -40,12 +43,26 @@ export default function SiteHeader({ transparent = false }) {
             <path d="M20 20l-3.5-3.5" />
           </svg>
         </Link>
-        <Link
-          to="/signin"
-          className="inline-flex h-11 items-center rounded-full bg-accent px-6 text-[15px] font-bold text-accent-ink"
-        >
-          Sign in
-        </Link>
+
+        {loading ? null : user ? (
+          <>
+            <span className="hidden text-[15px] font-semibold sm:inline">@{user.username}</span>
+            <button
+              type="button"
+              onClick={signOut}
+              className="inline-flex h-11 cursor-pointer items-center rounded-full border border-ink/30 bg-transparent px-5 text-[15px] font-semibold text-ink hover:text-accent"
+            >
+              Sign out
+            </button>
+          </>
+        ) : (
+          <Link
+            to="/signin"
+            className="inline-flex h-11 items-center rounded-full bg-accent px-6 text-[15px] font-bold text-accent-ink"
+          >
+            Sign in
+          </Link>
+        )}
       </div>
     </header>
   )
