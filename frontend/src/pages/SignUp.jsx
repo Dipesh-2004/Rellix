@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext.jsx'
 import AuthLayout from '../components/auth/AuthLayout.jsx'
 import TextField from '../components/auth/TextField.jsx'
 import PasswordField from '../components/auth/PasswordField.jsx'
@@ -7,11 +8,15 @@ import PasswordField from '../components/auth/PasswordField.jsx'
 const glow = 'radial-gradient(70% 80% at 45% 45%, #3FA5C9 0%, #0F4C66 38%, #07121a 70%, #0B0A09 100%)'
 
 export default function SignUp() {
+  const { signUp } = useAuth()
+  const navigate = useNavigate()
+
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [agreed, setAgreed] = useState(false)
   const [errors, setErrors] = useState({})
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     document.title = 'Create account | Reelix'
@@ -34,14 +39,32 @@ export default function SignUp() {
     return next
   }
 
-  function submit(e) {
+  // Put the server's message next to the field it is about when we can tell which one that is.
+  function showServerError(err) {
+    const m = err.message.toLowerCase()
+    if (err.status === 409 && m.includes('email') && !m.includes('username')) {
+      setErrors({ email: err.message })
+    } else if (err.status === 409 && m.includes('username') && !m.includes('email')) {
+      setErrors({ username: err.message })
+    } else {
+      setErrors({ form: err.message })
+    }
+  }
+
+  async function submit(e) {
     e.preventDefault()
     const next = validate()
     setErrors(next)
+    if (Object.keys(next).length > 0) return
 
-    if (Object.keys(next).length === 0) {
-      // Next step: send these to the backend (POST /auth/signup).
-      console.log('Ready to create account for', username, email)
+    setSubmitting(true)
+    try {
+      await signUp({ username, email: email.trim(), password })
+      navigate('/')
+    } catch (err) {
+      showServerError(err)
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -126,11 +149,18 @@ export default function SignUp() {
           )}
         </div>
 
+        {errors.form && (
+          <div role="alert" className="rounded-xl border border-danger px-4 py-3 text-sm text-danger">
+            {errors.form}
+          </div>
+        )}
+
         <button
           type="submit"
-          className="h-[52px] cursor-pointer rounded-full border-0 bg-accent text-base font-bold text-accent-ink"
+          disabled={submitting}
+          className="h-[52px] cursor-pointer rounded-full border-0 bg-accent text-base font-bold text-accent-ink disabled:cursor-wait disabled:opacity-60"
         >
-          Create account
+          {submitting ? 'Creating account…' : 'Create account'}
         </button>
       </form>
 

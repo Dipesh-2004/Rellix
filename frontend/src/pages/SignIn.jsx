@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext.jsx'
 import AuthLayout from '../components/auth/AuthLayout.jsx'
 import TextField from '../components/auth/TextField.jsx'
 import PasswordField from '../components/auth/PasswordField.jsx'
@@ -7,24 +8,34 @@ import PasswordField from '../components/auth/PasswordField.jsx'
 const glow = 'radial-gradient(70% 80% at 55% 45%, #E8541E 0%, #8A2C13 36%, #2a0f08 66%, #0B0A09 100%)'
 
 export default function SignIn() {
+  const { signIn } = useAuth()
+  const navigate = useNavigate()
+
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState({})
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     document.title = 'Sign in | Reelix'
   }, [])
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault()
     const next = {}
     if (!identifier.trim()) next.identifier = 'Enter your email or username.'
     if (!password) next.password = 'Enter your password.'
     setErrors(next)
+    if (Object.keys(next).length > 0) return
 
-    if (Object.keys(next).length === 0) {
-      // Next step: send these to the backend (POST /auth/login).
-      console.log('Ready to sign in as', identifier)
+    setSubmitting(true)
+    try {
+      await signIn(identifier.trim(), password)
+      navigate('/')
+    } catch (err) {
+      setErrors({ form: err.message })
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -72,11 +83,19 @@ export default function SignIn() {
             </Link>
           }
         />
+
+        {errors.form && (
+          <div role="alert" className="rounded-xl border border-danger px-4 py-3 text-sm text-danger">
+            {errors.form}
+          </div>
+        )}
+
         <button
           type="submit"
-          className="h-[52px] cursor-pointer rounded-full border-0 bg-accent text-base font-bold text-accent-ink"
+          disabled={submitting}
+          className="h-[52px] cursor-pointer rounded-full border-0 bg-accent text-base font-bold text-accent-ink disabled:cursor-wait disabled:opacity-60"
         >
-          Sign in
+          {submitting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
 
