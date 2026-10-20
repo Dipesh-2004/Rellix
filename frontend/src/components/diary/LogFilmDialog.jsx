@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from '../../lib/api.js'
 import { useAuth } from '../../auth/AuthContext.jsx'
 
 // Pick 0.5 to 5 stars. Each star has two invisible buttons: left half and right half.
@@ -37,12 +36,14 @@ function today() {
   return new Date().toLocaleDateString('en-CA')
 }
 
-function LogForm({ movie, onClose, onSaved }) {
-  const { accessToken } = useAuth()
-  const [rating, setRating] = useState(0)
-  const [watchedOn, setWatchedOn] = useState(today())
-  const [review, setReview] = useState('')
-  const [rewatch, setRewatch] = useState(false)
+function LogForm({ movie, entry, onClose, onSaved }) {
+  const { authApi } = useAuth()
+  const editing = Boolean(entry)
+
+  const [rating, setRating] = useState(entry?.rating ?? 0)
+  const [watchedOn, setWatchedOn] = useState(entry?.watched_on ?? today())
+  const [review, setReview] = useState(entry?.review ?? '')
+  const [rewatch, setRewatch] = useState(entry?.rewatch ?? false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -51,21 +52,30 @@ function LogForm({ movie, onClose, onSaved }) {
     setSaving(true)
     setError('')
     try {
-      await api('/diary', {
-        method: 'POST',
-        token: accessToken,
-        body: {
-          tmdb_id: movie.id,
-          title: movie.title,
-          year: movie.year ?? null,
-          poster_url: movie.poster_url ?? null,
-          rating: rating || null,
-          review: review.trim() || null,
-          watched_on: watchedOn,
-          rewatch,
-        },
-      })
-      onSaved()
+      const saved = editing
+        ? await authApi(`/diary/${entry.id}`, {
+            method: 'PATCH',
+            body: {
+              rating: rating || null,
+              review: review.trim() || null,
+              watched_on: watchedOn,
+              rewatch,
+            },
+          })
+        : await authApi('/diary', {
+            method: 'POST',
+            body: {
+              tmdb_id: movie.id,
+              title: movie.title,
+              year: movie.year ?? null,
+              poster_url: movie.poster_url ?? null,
+              rating: rating || null,
+              review: review.trim() || null,
+              watched_on: watchedOn,
+              rewatch,
+            },
+          })
+      onSaved(saved)
     } catch (err) {
       setError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message)
       setSaving(false)
@@ -74,7 +84,9 @@ function LogForm({ movie, onClose, onSaved }) {
 
   return (
     <form onSubmit={submit} className="w-[min(560px,92vw)] p-7">
-      <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Log this film</div>
+      <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">
+        {editing ? 'Edit entry' : 'Log this film'}
+      </div>
       <h2 className="m-0 mt-2 text-3xl font-extrabold tracking-[-0.025em]">
         {movie.title} {movie.year && <span className="font-normal text-muted">{movie.year}</span>}
       </h2>
@@ -133,14 +145,15 @@ function LogForm({ movie, onClose, onSaved }) {
           disabled={saving}
           className="h-12 cursor-pointer rounded-full border-0 bg-accent px-7 font-bold text-accent-ink disabled:opacity-60"
         >
-          {saving ? 'Saving…' : 'Save to diary'}
+          {saving ? 'Saving…' : editing ? 'Save changes' : 'Save to diary'}
         </button>
       </div>
     </form>
   )
 }
 
-export default function LogFilmDialog({ movie, open, onClose, onSaved }) {
+// movie: { id, title, year, poster_url }.  entry: pass an existing diary entry to edit it.
+export default function LogFilmDialog({ movie, entry, open, onClose, onSaved }) {
   const ref = useRef(null)
 
   // The browser's built-in <dialog> handles focus, the Esc key and the dark backdrop for us.
@@ -157,7 +170,7 @@ export default function LogFilmDialog({ movie, open, onClose, onSaved }) {
       onClose={onClose}
       className="m-auto rounded-3xl border border-line-strong bg-surface p-0 text-ink backdrop:bg-black/70"
     >
-      {open && <LogForm movie={movie} onClose={onClose} onSaved={onSaved} />}
+      {open && <LogForm movie={movie} entry={entry} onClose={onClose} onSaved={onSaved} />}
     </dialog>
   )
 }

@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { api } from '../lib/api.js'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { ApiError, api } from '../lib/api.js'
 
 const AuthContext = createContext(null)
 const REFRESH_KEY = 'reelix_refresh'
@@ -38,10 +38,23 @@ export function AuthProvider({ children }) {
   const [accessToken, setAccessToken] = useState(null)
   const [loading, setLoading] = useState(true)
 
+  // The newest access token, readable from inside functions without making them change.
+  const tokenRef = useRef(null)
+  // The refresh that is running right now, if any. Everyone who needs one waits for this same one.
+  const refreshing = useRef(null)
+
   const applySession = useCallback((data) => {
+    tokenRef.current = data.access_token
     setUser(data.user)
     setAccessToken(data.access_token)
     writeRefresh(data.refresh_token)
+  }, [])
+
+  const clearSession = useCallback(() => {
+    tokenRef.current = null
+    setUser(null)
+    setAccessToken(null)
+    writeRefresh(null)
   }, [])
 
   // When the site opens, quietly sign the member back in if they were signed in before.
@@ -57,6 +70,46 @@ export function AuthProvider({ children }) {
       active = false
     }
   }, [applySession])
+
+  // Get a new access token using the saved refresh token. Returns the new access token.
+  const refreshSession = useCallback(() => {
+    if (!refreshing.current) {
+      const stored = readRefresh()
+      const request = stored
+        ? api('/auth/refresh', { method: 'POST', body: { refresh_token: stored } })
+        : Promise.reject(new ApiError(401, 'Your session ended. Please sign in again.'))
+
+      refreshing.current = request
+        .then((data) => {
+          applySession(data)
+          return data.access_token
+        })
+        .catch((err) => {
+          // Sign out only when the server says the session is really over.
+          // A network problem should not log the member out.
+          if (err.status >= 400 && err.status < 500) clearSession()
+          throw err
+        })
+        .finally(() => {
+          refreshing.current = null
+        })
+    }
+    return refreshing.current
+  }, [applySession, clearSession])
+
+  // Use this for anything that needs the member to be signed in.
+  const authApi = useCallback(
+    async (path, options = {}) => {
+      try {
+        return await api(path, { ...options, token: tokenRef.current })
+      } catch (err) {
+        if (err.status !== 401) throw err
+        const fresh = await refreshSession()
+        return api(path, { ...options, token: fresh })
+      }
+    },
+    [refreshSession],
+  )
 
   const signUp = useCallback(
     async (fields) => {
@@ -81,9 +134,7 @@ export function AuthProvider({ children }) {
 
   const signOut = useCallback(async () => {
     const stored = readRefresh()
-    setUser(null)
-    setAccessToken(null)
-    writeRefresh(null)
+    clearSession()
     if (stored) {
       try {
         await api('/auth/logout', { method: 'POST', body: { refresh_token: stored } })
@@ -91,11 +142,11 @@ export function AuthProvider({ children }) {
         // Already signed out on this device. Nothing more to do.
       }
     }
-  }, [])
+  }, [clearSession])
 
   const value = useMemo(
-    () => ({ user, accessToken, loading, signUp, signIn, resetPassword, signOut }),
-    [user, accessToken, loading, signUp, signIn, resetPassword, signOut],
+    () => ({ user, accessToken, loading, authApi, signUp, signIn, resetPassword, signOut }),
+    [user, accessToken, loading, authApi, signUp, signIn, resetPassword, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

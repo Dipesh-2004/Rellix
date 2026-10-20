@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
+import LogFilmDialog from '../components/diary/LogFilmDialog.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useApi } from '../lib/useApi.js'
 
@@ -13,7 +14,10 @@ function formatDate(iso) {
   })
 }
 
-function EntryRow({ entry }) {
+const smallButton =
+  'h-9 cursor-pointer rounded-full border border-line-strong bg-transparent px-4 text-sm font-semibold text-ink-soft hover:text-accent'
+
+function EntryRow({ entry, confirming, busy, onEdit, onAskDelete, onCancelDelete, onDelete }) {
   return (
     <li className="flex gap-6 border-t border-line py-6">
       <Link
@@ -36,18 +40,66 @@ function EntryRow({ entry }) {
           {entry.rewatch && <span className="rounded-full border border-line-strong px-2.5 py-0.5 text-xs">Rewatch</span>}
         </div>
         {entry.review && <p className="m-0 mt-3 max-w-[680px] text-base leading-relaxed text-ink-soft">{entry.review}</p>}
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {confirming ? (
+            <>
+              <span className="mr-1 text-sm text-ink-soft">Delete this entry for good?</span>
+              <button type="button" onClick={onDelete} disabled={busy} className={`${smallButton} !border-danger !text-danger disabled:opacity-60`}>
+                {busy ? 'Deleting…' : 'Yes, delete'}
+              </button>
+              <button type="button" onClick={onCancelDelete} disabled={busy} className={smallButton}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={onEdit} className={smallButton}>
+                Edit
+              </button>
+              <button type="button" onClick={onAskDelete} className={smallButton}>
+                Delete
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </li>
   )
 }
 
 export default function Diary() {
-  const { user, accessToken, loading: authLoading } = useAuth()
-  const { data: entries, error, loading } = useApi(accessToken ? '/diary' : null, accessToken)
+  const { user, authApi, loading: authLoading } = useAuth()
+  const { data, error, loading } = useApi(user ? '/diary' : null, { auth: true })
+
+  // A copy of the list we can change right away when you edit or delete something.
+  const [entries, setEntries] = useState(null)
+  const [editing, setEditing] = useState(null)
+  const [confirmId, setConfirmId] = useState(null)
+  const [busyId, setBusyId] = useState(null)
+  const [actionError, setActionError] = useState('')
+
+  useEffect(() => {
+    if (data) setEntries(data)
+  }, [data])
 
   useEffect(() => {
     document.title = 'Your diary | Reelix'
   }, [])
+
+  async function remove(id) {
+    setBusyId(id)
+    setActionError('')
+    try {
+      await authApi(`/diary/${id}`, { method: 'DELETE' })
+      setEntries((list) => list.filter((e) => e.id !== id))
+      setConfirmId(null)
+    } catch (err) {
+      setActionError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   return (
     <>
@@ -75,6 +127,11 @@ export default function Diary() {
                 {error.status === 401 ? 'Your session ended. Please sign in again.' : error.message}
               </p>
             )}
+            {actionError && (
+              <p role="alert" className="mt-8 text-danger">
+                {actionError}
+              </p>
+            )}
 
             <ul className="m-0 mt-10 list-none p-0" aria-busy={loading}>
               {loading &&
@@ -88,7 +145,16 @@ export default function Diary() {
                   </li>
                 ))}
               {entries?.map((entry) => (
-                <EntryRow key={entry.id} entry={entry} />
+                <EntryRow
+                  key={entry.id}
+                  entry={entry}
+                  confirming={confirmId === entry.id}
+                  busy={busyId === entry.id}
+                  onEdit={() => setEditing(entry)}
+                  onAskDelete={() => setConfirmId(entry.id)}
+                  onCancelDelete={() => setConfirmId(null)}
+                  onDelete={() => remove(entry.id)}
+                />
               ))}
             </ul>
 
@@ -103,6 +169,19 @@ export default function Diary() {
           </>
         )}
       </main>
+
+      {editing && (
+        <LogFilmDialog
+          open
+          movie={{ id: editing.tmdb_id, title: editing.title, year: editing.year, poster_url: editing.poster_url }}
+          entry={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            setEntries((list) => list.map((e) => (e.id === saved.id ? saved : e)))
+            setEditing(null)
+          }}
+        />
+      )}
 
       <footer className="gutter flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-6 text-[13px] text-muted">
         <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>

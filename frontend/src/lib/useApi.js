@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
+import { useAuth } from '../auth/AuthContext.jsx'
 
-
-export function useApi(path, token) {
+// useApi('/movies/trending')                  -> public data
+// useApi('/diary', { auth: true })            -> data that needs you to be signed in
+// Pass null as the path to do nothing (nothing to load yet).
+export function useApi(path, { auth = false } = {}) {
+  const { authApi } = useAuth()
   const [state, setState] = useState({ data: null, error: null, loading: Boolean(path) })
 
   useEffect(() => {
@@ -14,7 +18,8 @@ export function useApi(path, token) {
     let active = true
     setState((s) => ({ ...s, loading: true, error: null }))
 
-    api(path, token ? { token } : undefined)
+    const request = auth ? authApi(path) : api(path)
+    request
       .then((data) => active && setState({ data, error: null, loading: false }))
       .catch((error) => active && setState({ data: null, error, loading: false }))
 
@@ -22,7 +27,7 @@ export function useApi(path, token) {
     return () => {
       active = false
     }
-  }, [path, token])
+  }, [path, auth, authApi])
 
   return state
 }
