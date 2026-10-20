@@ -4,6 +4,7 @@ import SiteHeader from '../components/layout/SiteHeader.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
 import LogFilmDialog from '../components/diary/LogFilmDialog.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
+import { useWatchlist } from '../watchlist/WatchlistContext.jsx'
 import { useApi } from '../lib/useApi.js'
 
 function initials(name) {
@@ -59,17 +60,25 @@ export default function Movie() {
   const { id } = useParams()
   const { data: movie, error, loading } = useApi(`/movies/${id}`)
   const { user } = useAuth()
+  const watchlist = useWatchlist()
   const navigate = useNavigate()
 
   const [logOpen, setLogOpen] = useState(false)
   const [justLogged, setJustLogged] = useState(false)
+  const [watchlistBusy, setWatchlistBusy] = useState(false)
+  const [watchlistError, setWatchlistError] = useState('')
 
   useEffect(() => {
     document.title = movie ? `${movie.title} | Reelix` : 'Reelix'
   }, [movie])
 
-  // Moving to another film hides the "Added" message from the previous one.
-  useEffect(() => setJustLogged(false), [id])
+  // Moving to another film clears the messages from the previous one.
+  useEffect(() => {
+    setJustLogged(false)
+    setWatchlistError('')
+  }, [id])
+
+  const onWatchlist = movie ? watchlist.has(movie.id) : false
 
   function openLog() {
     if (!user) {
@@ -77,6 +86,23 @@ export default function Movie() {
       return
     }
     setLogOpen(true)
+  }
+
+  async function toggleWatchlist() {
+    if (!user) {
+      navigate('/signin')
+      return
+    }
+    if (watchlistBusy) return
+    setWatchlistBusy(true)
+    setWatchlistError('')
+    try {
+      await watchlist.toggle(movie)
+    } catch (err) {
+      setWatchlistError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message)
+    } finally {
+      setWatchlistBusy(false)
+    }
   }
 
   return (
@@ -156,17 +182,38 @@ export default function Movie() {
                   >
                     Log this film
                   </button>
-                  <button type="button" className="inline-flex h-[52px] cursor-pointer items-center gap-2.5 rounded-full border border-ink/35 bg-bg/40 px-7 text-base font-semibold text-ink">
-                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                  <button
+                    type="button"
+                    onClick={toggleWatchlist}
+                    aria-pressed={onWatchlist}
+                    className={`inline-flex h-[52px] cursor-pointer items-center gap-2.5 rounded-full border bg-bg/40 px-7 text-base font-semibold ${
+                      onWatchlist ? 'border-accent text-accent' : 'border-ink/35 text-ink'
+                    }`}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill={onWatchlist ? 'currentColor' : 'none'}
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                    >
                       <path d="M6 3h12v18l-6-4-6 4z" />
                     </svg>
-                    Watchlist
+                    {onWatchlist ? 'On your watchlist' : 'Watchlist'}
                   </button>
                 </div>
 
                 {justLogged && (
                   <p role="status" className="mt-4 text-[15px] text-accent">
                     Added to your diary. <Link to="/diary" className="font-semibold underline">View diary</Link>
+                  </p>
+                )}
+                {watchlistError && (
+                  <p role="alert" className="mt-4 text-[15px] text-danger">
+                    {watchlistError}
                   </p>
                 )}
               </div>
