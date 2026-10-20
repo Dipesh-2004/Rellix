@@ -6,6 +6,7 @@ import StarRating from '../ui/StarRating.jsx'
 // Works with real data (poster_url, stars) and with the old sample data (bg, rating).
 export default function MovieCard({ movie, rank, className = 'w-[220px] flex-none' }) {
   const stars = movie.stars ?? movie.rating
+  const isReal = 'poster_url' in movie // real films from the backend always have this key
 
   return (
     <article className={className}>
@@ -24,7 +25,12 @@ export default function MovieCard({ movie, rank, className = 'w-[220px] flex-non
             </span>
           </>
         )}
-        <BookmarkButton label={movie.title} initialSaved={movie.saved} className="absolute right-2 top-2" />
+        <BookmarkButton
+          movie={isReal ? movie : undefined}
+          label={movie.title}
+          initialSaved={movie.saved}
+          className="absolute right-2 top-2"
+        />
       </div>
       <h3 className="m-0 mt-3.5 text-[17px] font-semibold">
         <Link to={`/movie/${movie.id}`} className="hover:text-accent">

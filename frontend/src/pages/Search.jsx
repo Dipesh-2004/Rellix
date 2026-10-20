@@ -50,7 +50,7 @@ function MovieRow({ movie }) {
         </h3>
         {movie.stars != null && <StarRating value={movie.stars} className="mt-2 text-base" />}
       </div>
-      <BookmarkButton label={movie.title} className="flex-none border border-line" />
+      <BookmarkButton movie={movie} label={movie.title} className="flex-none border border-line" />
     </li>
   )
 }
