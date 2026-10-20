@@ -1,7 +1,8 @@
 import { Route, Routes } from 'react-router-dom'
 import Home from './pages/Home.jsx'
 import Search from './pages/Search.jsx'
-import Movie from './pages/Movie.jsx'
+import Movies from './pages/Movies.jsx'
+import Movie from './pages/Movies.jsx'
 import Diary from './pages/Diary.jsx'
 import Watchlist from './pages/Watchlist.jsx'
 import SignIn from './pages/SignIn.jsx'
@@ -14,6 +15,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/search" element={<Search />} />
+      <Route path="/movies" element={<Movies />} />
       <Route path="/movie/:id" element={<Movie />} />
       <Route path="/diary" element={<Diary />} />
       <Route path="/watchlist" element={<Watchlist />} />

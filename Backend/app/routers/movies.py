@@ -1,14 +1,18 @@
-from fastapi import APIRouter
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, Query
 
 from .. import tmdb
+from ..schemas.browse import BrowsePage, Genre
 from ..schemas.movie import CastMember, MovieCard, MovieDetail
 
 router = APIRouter(prefix="/movies", tags=["movies"])
 
 
-def _year(date: str | None) -> int | None:
-    date = date or ""
-    return int(date[:4]) if date[:4].isdigit() else None
+def _year(date_text: str | None) -> int | None:
+    date_text = date_text or ""
+    return int(date_text[:4]) if date_text[:4].isdigit() else None
 
 
 def _stars(vote: float | None) -> float | None:
@@ -27,11 +31,48 @@ def to_card(m: dict) -> MovieCard:
     )
 
 
-# Keep /trending above /{movie_id}, so "trending" is not mistaken for a film number.
+# Keep /trending, /genres and /browse above /{movie_id}, so they are not mistaken for a film number.
 @router.get("/trending", response_model=list[MovieCard])
 def trending():
     data = tmdb.get("/trending/movie/week")
     return [to_card(m) for m in data["results"][:12]]
+
+
+@router.get("/genres", response_model=list[Genre])
+def genres():
+    """The list of genres for the filter. It almost never changes, so it is kept for a day."""
+    data = tmdb.get("/genre/movie/list", ttl=86400)
+    return [Genre(id=g["id"], name=g["name"]) for g in data["genres"]]
+
+
+@router.get("/browse", response_model=BrowsePage)
+def browse(
+    genre: int | None = Query(None, gt=0),
+    sort: Literal["popular", "top", "new"] = "popular",
+    page: int = Query(1, ge=1, le=500),  # TMDB stops at page 500
+):
+    params: dict = {"page": page, "include_adult": "false"}
+    if genre:
+        params["with_genres"] = genre
+
+    if sort == "popular":
+        params["sort_by"] = "popularity.desc"
+    elif sort == "top":
+        # Without a minimum vote count, films with a single 10/10 vote would be at the top.
+        params["sort_by"] = "vote_average.desc"
+        params["vote_count.gte"] = 500
+    else:  # new
+        # Newest first, but only films already released and with a few votes.
+        params["sort_by"] = "primary_release_date.desc"
+        params["primary_release_date.lte"] = date.today().isoformat()
+        params["vote_count.gte"] = 20
+
+    data = tmdb.get("/discover/movie", params)
+    return BrowsePage(
+        page=data.get("page", page),
+        total_pages=min(data.get("total_pages", 1), 500),
+        movies=[to_card(m) for m in data["results"]],
+    )
 
 
 @router.get("/{movie_id}", response_model=MovieDetail)
