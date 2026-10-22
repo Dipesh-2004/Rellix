@@ -1,18 +1,18 @@
 export const diaryPreview = [
   {
-    id: 1, date: 'OCT 12', year: 2026, title: 'Dune: Part Two', rating: 4.5, quote: 'Epic in every frame.',
+    id: 1, tmdbId: 693134, date: 'OCT 12', year: 2026, title: 'Dune: Part Two', rating: 4.5, quote: 'Epic in every frame.',
     bg: 'radial-gradient(120% 80% at 30% 20%, #F2894A 0%, #A83A14 40%, #1b0d08 85%)',
   },
   {
-    id: 2, date: 'OCT 10', year: 2026, title: 'Drive', rating: 3.5, quote: 'Style. Mood. Perfection.',
+    id: 2, tmdbId: 64690, date: 'OCT 10', year: 2026, title: 'Drive', rating: 3.5, quote: 'Style. Mood. Perfection.',
     bg: 'radial-gradient(120% 80% at 70% 20%, #3FA5C9 0%, #0F4C66 45%, #07121a 88%)',
   },
   {
-    id: 3, date: 'OCT 08', year: 2026, title: 'Monsters, Inc.', rating: 5, quote: 'Still magical.',
+    id: 3, tmdbId: 585, date: 'OCT 08', year: 2026, title: 'Monsters, Inc.', rating: 5, quote: 'Still magical.',
     bg: 'radial-gradient(120% 80% at 50% 25%, #E0452B 0%, #7A1A12 45%, #1a0807 88%)',
   },
   {
-    id: 4, date: 'OCT 05', year: 2026, title: 'Perfect Days', rating: 4.5, quote: 'Quietly perfect.',
+    id: 4, tmdbId: 976893, date: 'OCT 05', year: 2026, title: 'Perfect Days', rating: 4.5, quote: 'Quietly perfect.',
     bg: 'radial-gradient(120% 80% at 50% 25%, #2f7a4f 0%, #12382a 50%, #060f0b 88%)',
   },
 ]

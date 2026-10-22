@@ -1,23 +1,86 @@
-import { Link, NavLink } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.jsx'
 
-const navLinks = [
-  { to: '/movies', label: 'Movies' },
-  { to: '/watchlists', label: 'Watchlists' },
-  { to: '/diary', label: 'Diary' },
-  { to: '/lists', label: 'Lists' },
-  { to: '/community', label: 'Community' },
+const NAV = [
+  ['Movies', '/movies'],
+  ['Watchlists', '/watchlists'],
+  ['Diary', '/diary'],
+  ['Lists', '/lists'],
+  ['Community', '/community'],
 ]
 
-// transparent: sits over the hero glow on Home, with no bottom border.
-// Other pages use the default, which has a thin bottom line.
+const menuItem = 'block w-full cursor-pointer rounded-xl border-0 bg-transparent px-4 py-2.5 text-left text-[15px] text-ink hover:bg-surface-2 hover:text-accent'
+
+function AccountMenu() {
+  const { user, signOut } = useAuth()
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+  const { pathname } = useLocation()
+
+  // Close the menu when you go to another page, press Esc, or click outside it.
+  useEffect(() => setOpen(false), [pathname])
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e) => box.current && !box.current.contains(e.target) && setOpen(false)
+    const onKey = (e) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Account menu"
+        className="grid h-11 w-11 cursor-pointer place-items-center rounded-full border-0 bg-accent text-lg font-bold text-accent-ink"
+      >
+        {user.username[0].toUpperCase()}
+      </button>
+
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-50 mt-3 w-60 rounded-2xl border border-line-strong bg-surface p-2 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+          <div className="px-4 pb-2 pt-2.5">
+            <div className="truncate text-[15px] font-semibold">{user.display_name || user.username}</div>
+            <div className="truncate text-sm text-muted">@{user.username}</div>
+          </div>
+          <div className="my-1 border-t border-line" />
+          <Link role="menuitem" to={`/u/${user.username}`} className={menuItem}>
+            Profile
+          </Link>
+          <Link role="menuitem" to="/diary" className={menuItem}>
+            Diary
+          </Link>
+          <Link role="menuitem" to="/watchlist" className={menuItem}>
+            Watchlist
+          </Link>
+          <Link role="menuitem" to="/settings" className={menuItem}>
+            Settings
+          </Link>
+          <div className="my-1 border-t border-line" />
+          <button type="button" role="menuitem" onClick={signOut} className={menuItem}>
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function SiteHeader({ transparent = false }) {
-  const { user, loading, signOut } = useAuth()
+  const { user, loading } = useAuth()
 
   return (
     <header
-      className={`gutter relative z-20 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-5 ${
-        transparent ? '' : 'border-b border-line'
+      className={`gutter relative z-20 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5 ${
+        transparent ? '' : 'border-b border-line bg-bg'
       }`}
     >
       <Link to="/" className="text-[32px] font-extrabold tracking-[-0.04em] text-accent">
@@ -25,41 +88,27 @@ export default function SiteHeader({ transparent = false }) {
       </Link>
 
       <nav aria-label="Main" className="flex flex-wrap gap-x-9 gap-y-2 text-[15px] font-medium">
-        {navLinks.map((l) => (
-          <NavLink
-            key={l.to}
-            to={l.to}
-            className={({ isActive }) => (isActive ? 'text-accent' : 'hover:text-accent')}
-          >
-            {l.label}
+        {NAV.map(([label, to]) => (
+          <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'text-accent' : 'hover:text-accent')}>
+            {label}
           </NavLink>
         ))}
       </nav>
 
-      <div className="flex items-center gap-4">
-        <Link to="/search" aria-label="Search" className="grid h-11 w-11 place-items-center rounded-full">
+      <div className="flex items-center gap-5">
+        <Link to="/search" aria-label="Search" className="grid h-11 w-11 place-items-center hover:text-accent">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <circle cx="11" cy="11" r="7" />
             <path d="M20 20l-3.5-3.5" />
           </svg>
         </Link>
 
-        {loading ? null : user ? (
-          <>
-            <span className="hidden text-[15px] font-semibold sm:inline">@{user.username}</span>
-            <button
-              type="button"
-              onClick={signOut}
-              className="inline-flex h-11 cursor-pointer items-center rounded-full border border-ink/30 bg-transparent px-5 text-[15px] font-semibold text-ink hover:text-accent"
-            >
-              Sign out
-            </button>
-          </>
+        {loading ? (
+          <div aria-hidden="true" className="h-11 w-24" />
+        ) : user ? (
+          <AccountMenu />
         ) : (
-          <Link
-            to="/signin"
-            className="inline-flex h-11 items-center rounded-full bg-accent px-6 text-[15px] font-bold text-accent-ink"
-          >
+          <Link to="/signin" className="inline-flex h-[54px] items-center rounded-full bg-accent px-7 text-[17px] font-bold text-accent-ink">
             Sign in
           </Link>
         )}

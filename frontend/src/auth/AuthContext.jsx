@@ -144,9 +144,12 @@ export function AuthProvider({ children }) {
     }
   }, [clearSession])
 
+  // After the member changes their profile, show the new details everywhere right away.
+  const updateUser = useCallback((next) => setUser(next), [])
+
   const value = useMemo(
-    () => ({ user, accessToken, loading, authApi, signUp, signIn, resetPassword, signOut }),
-    [user, accessToken, loading, authApi, signUp, signIn, resetPassword, signOut],
+    () => ({ user, accessToken, loading, authApi, updateUser, signUp, signIn, resetPassword, signOut }),
+    [user, accessToken, loading, authApi, updateUser, signUp, signIn, resetPassword, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

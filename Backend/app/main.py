@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_db
-from .routers import auth, diary, movies, password, search, users, watchlist
+from .routers import auth, community, diary, likes, movies, password, profiles, search, stats, users, watchlist
 
 settings = get_settings()
 
@@ -23,10 +23,14 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(password.router)
 app.include_router(users.router)
+app.include_router(profiles.router)
 app.include_router(movies.router)
+app.include_router(community.router)
 app.include_router(search.router)
 app.include_router(diary.router)
 app.include_router(watchlist.router)
+app.include_router(likes.router)
+app.include_router(stats.router)
 
 
 @app.get("/health")

@@ -1,0 +1,485 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import SiteHeader from '../components/layout/SiteHeader.jsx'
+import StarRating from '../components/ui/StarRating.jsx'
+import LogFilmDialog from '../components/diary/LogFilmDialog.jsx'
+import { useAuth } from '../auth/AuthContext.jsx'
+import { useWatchlist } from '../watchlist/WatchlistContext.jsx'
+import { useApi } from '../lib/useApi.js'
+
+function initials(name) {
+  return name
+    .split(' ')
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+}
+
+function formatDate(iso) {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+function SectionHeading({ label, children, id }) {
+  return (
+    <>
+      <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">{label}</div>
+      <h2 id={id} className="m-0 mt-2.5 text-[36px] font-extrabold leading-[1.05] tracking-[-0.025em]">
+        {children}
+      </h2>
+    </>
+  )
+}
+
+function CastCard({ person }) {
+  return (
+    <li className="w-[120px] flex-none">
+      <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-full border border-line bg-surface-2 text-[28px] font-extrabold text-muted">
+        {person.profile_url ? (
+          <img src={person.profile_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+        ) : (
+          initials(person.name)
+        )}
+      </div>
+      <div className="mt-3 text-[15px] font-semibold leading-tight">{person.name}</div>
+      {person.character && <div className="mt-0.5 text-[13px] text-muted">{person.character}</div>}
+    </li>
+  )
+}
+
+// Ten bars: how many members gave ½ star, 1 star, ... 5 stars.
+function RatingBars({ distribution }) {
+  const tallest = Math.max(...distribution, 1)
+  return (
+    <>
+      <div
+        role="img"
+        aria-label={`Rating distribution: ${distribution.join(', ')} ratings from half a star to five stars`}
+        className="mt-5 flex h-[84px] items-end gap-1"
+      >
+        {distribution.map((n, i) => (
+          <span
+            key={i}
+            className="block flex-1 rounded-t-[3px] bg-accent opacity-85"
+            style={{ height: `${Math.max(4, Math.round((n / tallest) * 84))}px` }}
+          />
+        ))}
+      </div>
+      <div className="mt-2 flex justify-between text-xs text-muted">
+        <span>½ ★</span>
+        <span>★★★★★</span>
+      </div>
+    </>
+  )
+}
+
+const likeCount = (n) => `${n} ${n === 1 ? 'like' : 'likes'}`
+
+// The Like button under a review. The heart changes at once, and goes back if the server says no.
+function LikeButton({ review, isOwn, signedIn }) {
+  const { authApi } = useAuth()
+  const navigate = useNavigate()
+  const [state, setState] = useState({ likes: review.likes, liked: review.liked })
+  const [busy, setBusy] = useState(false)
+
+  // If the page loads fresh numbers (for example after you log a film), use them.
+  useEffect(() => {
+    setState({ likes: review.likes, liked: review.liked })
+  }, [review.likes, review.liked])
+
+  // You can't like your own review, so you just see the count.
+  if (isOwn) {
+    return <div className="text-sm text-muted">{likeCount(state.likes)}</div>
+  }
+
+  async function toggle() {
+    if (!signedIn) {
+      navigate('/signin')
+      return
+    }
+    if (busy) return
+    const was = state.liked
+    setBusy(true)
+    setState((s) => ({ likes: s.likes + (was ? -1 : 1), liked: !was }))
+    try {
+      const result = await authApi(`/reviews/${review.id}/like`, { method: was ? 'DELETE' : 'PUT' })
+      setState({ likes: result.likes, liked: result.liked })
+    } catch {
+      setState((s) => ({ likes: s.likes + (was ? 1 : -1), liked: was }))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-pressed={state.liked}
+        className={`inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border bg-transparent px-[18px] text-sm font-semibold ${
+          state.liked ? 'border-accent text-accent' : 'border-line text-ink-soft hover:text-accent'
+        }`}
+      >
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill={state.liked ? 'currentColor' : 'none'}
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        >
+          <path d="M12 21s-7.5-4.6-9.5-9.2C1.1 8.5 3 5 6.4 5c2 0 3.6 1.1 5.6 3.2C14 6.1 15.600 5 17.600 5 21 5 22.900 8.500 21.500 11.800 19.500 16.400 12 21 12 21z" />
+        </svg>
+        {state.liked ? 'Liked' : 'Like'}
+      </button>
+      <span className="text-sm text-muted">{likeCount(state.likes)}</span>
+    </div>
+  )
+}
+
+function ReviewCard({ review, me, onEdit }) {
+  const name = review.display_name || review.username
+  const isOwn = me === review.username
+  return (
+    <article className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-6">
+      <div className="flex items-center gap-3">
+        <div className="grid h-10 w-10 flex-none place-items-center rounded-full border border-line-strong bg-surface-2 text-[15px] font-bold text-accent">
+          {review.username[0].toUpperCase()}
+        </div>
+        <div className="min-w-0">
+          <Link to={`/u/${review.username}`} className="block truncate text-[15px] font-semibold hover:text-accent">
+            {name}
+            {isOwn && <span className="ml-2 text-xs font-normal text-muted">(you)</span>}
+          </Link>
+          <div className="flex items-center gap-2 text-sm text-muted">
+            {review.rating != null && <StarRating value={review.rating} className="text-sm" />}
+            <span>{formatDate(review.watched_on)}</span>
+          </div>
+        </div>
+      </div>
+      <p className="m-0 whitespace-pre-line text-base leading-[1.55] text-ink-soft">{review.review}</p>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
+        <LikeButton review={review} isOwn={isOwn} signedIn={Boolean(me)} />
+        {isOwn && (
+          <button
+            type="button"
+            onClick={() => onEdit(review)}
+            className="h-11 cursor-pointer rounded-full border border-line-strong bg-transparent px-[18px] text-sm font-semibold text-ink-soft hover:text-accent"
+          >
+            Edit review
+          </button>
+        )}
+      </div>
+    </article>
+  )
+}
+
+function PageSkeleton() {
+  return (
+    <div className="gutter flex flex-wrap gap-12 py-10" aria-hidden="true">
+      <div className="aspect-[2/3] w-[300px] max-w-full animate-pulse rounded-[18px] bg-surface-2" />
+      <div className="min-w-0 flex-1 basis-[440px]">
+        <div className="h-4 w-1/3 animate-pulse rounded bg-surface-2" />
+        <div className="mt-4 h-16 w-3/4 animate-pulse rounded bg-surface-2" />
+        <div className="mt-6 h-24 max-w-[560px] animate-pulse rounded bg-surface-2" />
+      </div>
+    </div>
+  )
+}
+
+export default function Movie() {
+  const { id } = useParams()
+  const { data: movie, error, loading } = useApi(`/movies/${id}`)
+  const { user, loading: authLoading } = useAuth()
+  const watchlist = useWatchlist()
+  const navigate = useNavigate()
+
+  const [logOpen, setLogOpen] = useState(false)
+  const [editing, setEditing] = useState(null) // the review being edited, if any
+  const [justLogged, setJustLogged] = useState(false)
+  const [watchlistBusy, setWatchlistBusy] = useState(false)
+  const [watchlistError, setWatchlistError] = useState('')
+
+  // What Reelix members think. "version" goes up after you log or edit, so these numbers reload.
+  // The extra ?v= and &u= only make the address different. The backend ignores them.
+  const [version, setVersion] = useState(0)
+  const { data: community } = useApi(
+    authLoading ? null : `/movies/${id}/community?v=${version}&u=${user?.username ?? ''}`,
+    { auth: true },
+  )
+
+  useEffect(() => {
+    document.title = movie ? `${movie.title} | Reelix` : 'Reelix'
+  }, [movie])
+
+  // Moving to another film clears the messages from the previous one.
+  useEffect(() => {
+    setJustLogged(false)
+    setWatchlistError('')
+    setEditing(null)
+  }, [id])
+
+  const onWatchlist = movie ? watchlist.has(movie.id) : false
+
+  function openLog() {
+    if (!user) {
+      navigate('/signin')
+      return
+    }
+    setLogOpen(true)
+  }
+
+  async function toggleWatchlist() {
+    if (!user) {
+      navigate('/signin')
+      return
+    }
+    if (watchlistBusy) return
+    setWatchlistBusy(true)
+    setWatchlistError('')
+    try {
+      await watchlist.toggle(movie)
+    } catch (err) {
+      setWatchlistError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message)
+    } finally {
+      setWatchlistBusy(false)
+    }
+  }
+
+  return (
+    <>
+      {/* Dimmed backdrop behind the top of the page */}
+      <div className="relative overflow-hidden">
+        {movie?.backdrop_url && (
+          <img
+            src={movie.backdrop_url}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover opacity-40"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[linear-gradient(90deg,#0B0A09_0%,rgba(11,10,9,0.85)_30%,rgba(11,10,9,0.3)_75%),linear-gradient(0deg,#0B0A09_0%,rgba(11,10,9,0)_35%)]"
+        />
+
+        <div className="relative z-10">
+          <SiteHeader />
+
+          {loading && <PageSkeleton />}
+
+          {error && (
+            <div className="gutter py-20" role="alert">
+              <h1 className="m-0 text-4xl font-extrabold tracking-[-0.03em]">We couldn’t find that film.</h1>
+              <p className="mt-3 text-ink-soft">{error.message}</p>
+              <Link to="/" className="mt-6 inline-flex h-12 items-center rounded-full bg-accent px-7 font-bold text-accent-ink">
+                Back to home
+              </Link>
+            </div>
+          )}
+
+          {movie && (
+            <div className="gutter flex flex-wrap items-start gap-12 pb-[72px] pt-10">
+              <div className="aspect-[2/3] w-[300px] max-w-full flex-none overflow-hidden rounded-[18px] border border-line-strong bg-surface-2 shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
+                {movie.poster_url && (
+                  <img src={movie.poster_url} alt={`${movie.title} poster`} className="h-full w-full object-cover" />
+                )}
+              </div>
+
+              <div className="min-w-0 max-w-[640px] flex-1 basis-[440px]">
+                <div className="text-sm text-ink-soft">
+                  {[movie.year, movie.runtime_min && `${movie.runtime_min} min`].filter(Boolean).join(' · ')}
+                  {movie.director && (
+                    <>
+                      {' · Directed by '}
+                      <span className="font-semibold text-ink">{movie.director}</span>
+                    </>
+                  )}
+                </div>
+                <h1 className="m-0 mt-3 text-[clamp(44px,6vw,76px)] font-extrabold leading-[0.95] tracking-[-0.035em]">
+                  {movie.title}
+                </h1>
+                {movie.tagline && <div className="mt-3.5 text-base italic text-ink-soft">{movie.tagline}</div>}
+
+                {movie.genres?.length > 0 && (
+                  <ul className="m-0 mt-5 flex list-none flex-wrap gap-2 p-0">
+                    {movie.genres.map((g) => (
+                      <li key={g} className="inline-flex h-8 items-center rounded-full border border-ink/30 px-3.5 text-[13px] font-medium">
+                        {g}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {movie.overview && (
+                  <p className="m-0 mt-6 max-w-[560px] text-[17px] leading-[1.6] text-ink-soft">{movie.overview}</p>
+                )}
+
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={openLog}
+                    className="h-[52px] cursor-pointer rounded-full border-0 bg-accent px-8 text-base font-bold text-accent-ink"
+                  >
+                    Log this film
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleWatchlist}
+                    aria-pressed={onWatchlist}
+                    className={`inline-flex h-[52px] cursor-pointer items-center gap-2.5 rounded-full border bg-bg/40 px-7 text-base font-semibold ${
+                      onWatchlist ? 'border-accent text-accent' : 'border-ink/35 text-ink'
+                    }`}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill={onWatchlist ? 'currentColor' : 'none'}
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M6 3h12v18l-6-4-6 4z" />
+                    </svg>
+                    {onWatchlist ? 'On your watchlist' : 'Watchlist'}
+                  </button>
+                </div>
+
+                {justLogged && (
+                  <p role="status" className="mt-4 text-[15px] text-accent">
+                    Added to your diary. <Link to="/diary" className="font-semibold underline">View diary</Link>
+                  </p>
+                )}
+                {watchlistError && (
+                  <p role="alert" className="mt-4 text-[15px] text-danger">
+                    {watchlistError}
+                  </p>
+                )}
+              </div>
+
+              <aside aria-label="Ratings" className="min-w-0 max-w-[360px] flex-1 basis-[300px] rounded-[20px] border border-line bg-surface/90 p-6">
+                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Ratings</div>
+
+                {community?.count > 0 ? (
+                  <>
+                    <div className="mt-3 flex items-baseline gap-3">
+                      <span className="text-5xl font-extrabold leading-none tracking-[-0.03em]">
+                        {community.average.toFixed(1)}
+                      </span>
+                      <span className="text-sm text-muted">
+                        average from {community.count} {community.count === 1 ? 'rating' : 'ratings'}
+                      </span>
+                    </div>
+                    <RatingBars distribution={community.distribution} />
+                  </>
+                ) : (
+                  <p className="mt-3 text-sm text-ink-soft">No Reelix ratings yet. Be the first to rate this film.</p>
+                )}
+
+                {movie.stars != null && (
+                  <div className="mt-4 flex items-center gap-2 text-sm text-muted">
+                    <span>On TMDB</span>
+                    <StarRating value={movie.stars} className="text-sm" />
+                    <span>{movie.stars.toFixed(1)}</span>
+                  </div>
+                )}
+
+                <div className="mt-5 border-t border-line pt-4 text-sm text-ink-soft">Your rating</div>
+                {community?.your_rating != null ? (
+                  <StarRating value={community.your_rating} className="mt-1.5 text-[26px]" />
+                ) : (
+                  <>
+                    <div role="img" aria-label="Not rated yet" className="mt-1.5 text-[26px] tracking-[4px] text-line">
+                      ★★★★★
+                    </div>
+                    {community?.you_logged && <div className="mt-1 text-xs text-muted">You logged this film without a rating.</div>}
+                  </>
+                )}
+              </aside>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {movie && (
+        <main className="gutter flex flex-col gap-[72px] pb-20">
+          {movie.cast?.length > 0 && (
+            <section aria-labelledby="cast-h">
+              <SectionHeading label="Cast" id="cast-h">
+                Cast and crew
+              </SectionHeading>
+              <ul className="m-0 mt-7 flex list-none gap-7 overflow-x-auto p-0 pb-3.5">
+                {movie.cast.map((person) => (
+                  <CastCard key={person.id} person={person} />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section aria-labelledby="reviews-h">
+            <SectionHeading label="Reviews" id="reviews-h">
+              Popular reviews
+            </SectionHeading>
+            {community?.reviews.length > 0 ? (
+              <div className="mt-7 grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5">
+                {community.reviews.map((review) => (
+                  <ReviewCard key={review.id} review={review} me={user?.username} onEdit={setEditing} />
+                ))}
+              </div>
+            ) : (
+              <p className="mt-6 text-lg text-ink-soft">
+                {community ? 'No reviews yet. Log this film and be the first to write one.' : ' '}
+              </p>
+            )}
+          </section>
+        </main>
+      )}
+
+      {/* New entry */}
+      {movie && (
+        <LogFilmDialog
+          movie={movie}
+          open={logOpen}
+          onClose={() => setLogOpen(false)}
+          onSaved={() => {
+            setLogOpen(false)
+            setJustLogged(true)
+            setVersion((v) => v + 1)
+          }}
+        />
+      )}
+
+      {/* Editing one of your own reviews */}
+      {movie && editing && (
+        <LogFilmDialog
+          open
+          movie={movie}
+          entry={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null)
+            setVersion((v) => v + 1)
+          }}
+        />
+      )}
+
+      <footer className="gutter flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-6 text-[13px] text-muted">
+        <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+        <span className="flex gap-5">
+          <Link to="/privacy" className="hover:text-accent">Privacy</Link>
+          <Link to="/terms" className="hover:text-accent">Terms</Link>
+          <Link to="/contact" className="hover:text-accent">Contact</Link>
+        </span>
+      </footer>
+    </>
+  )
+}
