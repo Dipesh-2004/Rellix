@@ -2,6 +2,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from .routers import feed
 
 from .config import get_settings
 from .db import get_db
@@ -47,6 +48,7 @@ app.include_router(likes.router)
 app.include_router(lists.router)
 app.include_router(stats.router)
 app.include_router(recommendations.router)
+app.include_router(feed.router)
 
 
 @app.get("/health")

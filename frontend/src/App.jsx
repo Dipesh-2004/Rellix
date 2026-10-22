@@ -7,6 +7,7 @@ import Diary from './pages/Diary.jsx'
 import Watchlist from './pages/Watchlist.jsx'
 import Lists from './pages/Lists.jsx'
 import ListDetail from './pages/ListDetail.jsx'
+import Community from './pages/Community.jsx'
 import Profile from './pages/Profile.jsx'
 import Settings from './pages/Settings.jsx'
 import SignIn from './pages/SignIn.jsx'
@@ -27,6 +28,7 @@ export default function App() {
       <Route path="/watchlists" element={<Watchlist />} />
       <Route path="/lists" element={<Lists />} />
       <Route path="/lists/:id" element={<ListDetail />} />
+      <Route path="/community" element={<Community />} />
       <Route path="/u/:username" element={<Profile />} />
       <Route path="/settings" element={<Settings />} />
       <Route path="/signin" element={<SignIn />} />
