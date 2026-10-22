@@ -1,30 +1,10 @@
 import { useState } from 'react'
 import SiteHeader from '../layout/SiteHeader.jsx'
 import HeroSearch from './HeroSearch.jsx'
-import StarRating from '../ui/StarRating.jsx'
-import { useApi } from '../../lib/useApi.js'
-
-// 1234 -> "1.2K", 2400000 -> "2.4M"
-function compact(n) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`
-  return String(n)
-}
-
-function Stat({ value, label, children }) {
-  return (
-    <div className="border-t border-ink/25 pt-4 first:border-t-0 first:pt-0">
-      <div className="text-[26px] font-semibold leading-none tracking-[-0.01em]">{value}</div>
-      {children}
-      <div className="mt-1.5 text-sm text-ink-soft">{label}</div>
-    </div>
-  )
-}
 
 export default function Hero() {
   // If hero.jpg is missing, the glow and rings stay, so the page never looks broken.
   const [photoOk, setPhotoOk] = useState(true)
-  const { data: stats } = useApi('/stats')
 
   return (
     <div className="relative overflow-hidden">
@@ -87,17 +67,6 @@ export default function Hero() {
           <HeroSearch />
         </div>
       </div>
-
-      {/* Real numbers from the site, large screens only */}
-      {stats && (
-        <dl aria-label="Reelix in numbers" className="absolute right-[12%] top-[50%] z-10 m-0 hidden w-[210px] flex-col gap-4 lg:flex">
-          <Stat value={compact(stats.members)} label={stats.members === 1 ? 'Film lover' : 'Film lovers'} />
-          <Stat value={compact(stats.films_logged)} label="Movies logged" />
-          <Stat value={stats.average_rating ?? '–'} label="Community rating">
-            {stats.average_rating != null && <StarRating value={stats.average_rating} className="mt-2 text-base" />}
-          </Stat>
-        </dl>
-      )}
 
       {/* The vertical "Scroll to explore" label, large screens only */}
       <a

@@ -10,6 +10,7 @@ from .routers import (
     community,
     diary,
     likes,
+    lists,
     movies,
     password,
     profiles,
@@ -43,6 +44,7 @@ app.include_router(search.router)
 app.include_router(diary.router)
 app.include_router(watchlist.router)
 app.include_router(likes.router)
+app.include_router(lists.router)
 app.include_router(stats.router)
 app.include_router(recommendations.router)
 

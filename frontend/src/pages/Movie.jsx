@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
 import LogFilmDialog from '../components/diary/LogFilmDialog.jsx'
+import AddToListDialog from '../components/lists/AddToListDialog.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useWatchlist } from '../watchlist/WatchlistContext.jsx'
 import { useApi } from '../lib/useApi.js'
@@ -194,6 +195,9 @@ function PageSkeleton() {
   )
 }
 
+const secondaryButton =
+  'inline-flex h-[52px] cursor-pointer items-center gap-2.5 rounded-full border bg-bg/40 px-7 text-base font-semibold'
+
 export default function Movie() {
   const { id } = useParams()
   const { data: movie, error, loading } = useApi(`/movies/${id}`)
@@ -202,6 +206,7 @@ export default function Movie() {
   const navigate = useNavigate()
 
   const [logOpen, setLogOpen] = useState(false)
+  const [listOpen, setListOpen] = useState(false)
   const [editing, setEditing] = useState(null) // the review being edited, if any
   const [justLogged, setJustLogged] = useState(false)
   const [watchlistBusy, setWatchlistBusy] = useState(false)
@@ -224,6 +229,7 @@ export default function Movie() {
     setJustLogged(false)
     setWatchlistError('')
     setEditing(null)
+    setListOpen(false)
   }, [id])
 
   const onWatchlist = movie ? watchlist.has(movie.id) : false
@@ -234,6 +240,14 @@ export default function Movie() {
       return
     }
     setLogOpen(true)
+  }
+
+  function openLists() {
+    if (!user) {
+      navigate('/signin')
+      return
+    }
+    setListOpen(true)
   }
 
   async function toggleWatchlist() {
@@ -334,9 +348,7 @@ export default function Movie() {
                     type="button"
                     onClick={toggleWatchlist}
                     aria-pressed={onWatchlist}
-                    className={`inline-flex h-[52px] cursor-pointer items-center gap-2.5 rounded-full border bg-bg/40 px-7 text-base font-semibold ${
-                      onWatchlist ? 'border-accent text-accent' : 'border-ink/35 text-ink'
-                    }`}
+                    className={`${secondaryButton} ${onWatchlist ? 'border-accent text-accent' : 'border-ink/35 text-ink'}`}
                   >
                     <svg
                       aria-hidden="true"
@@ -351,6 +363,21 @@ export default function Movie() {
                       <path d="M6 3h12v18l-6-4-6 4z" />
                     </svg>
                     {onWatchlist ? 'On your watchlist' : 'Watchlist'}
+                  </button>
+                  <button type="button" onClick={openLists} className={`${secondaryButton} border-ink/35 text-ink`}>
+                    <svg
+                      aria-hidden="true"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    >
+                      <path d="M4 6h12M4 12h12M4 18h8M19 15v6M16 18h6" />
+                    </svg>
+                    Add to list
                   </button>
                 </div>
 
@@ -471,6 +498,9 @@ export default function Movie() {
           }}
         />
       )}
+
+      {/* Add this film to one of your lists */}
+      {movie && <AddToListDialog movie={movie} open={listOpen} onClose={() => setListOpen(false)} />}
 
       <footer className="gutter flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-6 text-[13px] text-muted">
         <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
