@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import bearer, get_current_user
-from ..models import DiaryEntry, User
+from ..models import DiaryEntry, Follow, User
 from ..schemas.diary import DiaryOut
 from ..schemas.profile import ProfileOut, ProfileStats
 
@@ -40,6 +40,9 @@ def read_profile(
 
     stats = None
     recent = None
+    followers = None
+    following = None
+    i_follow = False
     if not hidden:
         films, average = db.execute(
             select(func.count(DiaryEntry.id), func.avg(DiaryEntry.rating)).where(DiaryEntry.user_id == user.id)
@@ -63,6 +66,11 @@ def read_profile(
         ).all()
         recent = [DiaryOut.model_validate(e) for e in entries]
 
+        followers = db.scalar(select(func.count()).select_from(Follow).where(Follow.followed_id == user.id)) or 0
+        following = db.scalar(select(func.count()).select_from(Follow).where(Follow.follower_id == user.id)) or 0
+        if viewer is not None and not is_you:
+            i_follow = db.get(Follow, (viewer.id, user.id)) is not None
+
     return ProfileOut(
         username=user.username,
         display_name=user.display_name,
@@ -73,4 +81,7 @@ def read_profile(
         is_you=is_you,
         stats=stats,
         recent=recent,
+        followers=followers,
+        following=following,
+        i_follow=i_follow,
     )

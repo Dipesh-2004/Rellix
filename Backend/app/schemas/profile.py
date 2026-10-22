@@ -19,6 +19,14 @@ class ProfileOut(BaseModel):
     joined: datetime
     is_private: bool
     is_you: bool
-    # For a private profile that is not yours, these two are left empty.
+    # For a private profile that is not yours, these are left empty.
     stats: ProfileStats | None
     recent: list[DiaryOut] | None
+    followers: int | None = None
+    following: int | None = None
+    i_follow: bool = False
+
+
+class FollowOut(BaseModel):
+    followers: int
+    i_follow: bool

@@ -3,7 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import DiaryEntry, ReviewLike, User
+from ..models import DiaryEntry, Follow, ReviewLike, User
 from ..schemas.feed import FeedMember, FeedOut, FeedReview
 from .profiles import optional_user
 
@@ -12,12 +12,13 @@ router = APIRouter(prefix="/community", tags=["community"])
 
 @router.get("", response_model=FeedOut)
 def community_feed(
+    following: bool = False,
     viewer: User | None = Depends(optional_user),
     db: Session = Depends(get_db),
 ):
     # Newest written reviews. Only from active members with a public profile.
     like_count = func.count(ReviewLike.user_id).label("likes")
-    rows = db.execute(
+    query = (
         select(DiaryEntry, User, like_count)
         .join(User, User.id == DiaryEntry.user_id)
         .outerjoin(ReviewLike, ReviewLike.entry_id == DiaryEntry.id)
@@ -26,10 +27,15 @@ def community_feed(
             User.is_private.is_(False),
             DiaryEntry.review.is_not(None),
         )
-        .group_by(DiaryEntry.id, User.id)
-        .order_by(DiaryEntry.created_at.desc())
-        .limit(12)
-    ).all()
+    )
+    # "Following" shows only the people you follow. Signed-out visitors follow nobody.
+    if following:
+        if viewer is None:
+            query = query.where(False)
+        else:
+            query = query.where(User.id.in_(select(Follow.followed_id).where(Follow.follower_id == viewer.id)))
+
+    rows = db.execute(query.group_by(DiaryEntry.id, User.id).order_by(DiaryEntry.created_at.desc()).limit(12)).all()
 
     # Which of these reviews did the viewer already like?
     liked_ids: set = set()

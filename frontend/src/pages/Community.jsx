@@ -69,7 +69,7 @@ function LikeButton({ review, isOwn }) {
           strokeWidth="2"
           strokeLinejoin="round"
         >
-          <path d="M12 21s-7.5-4.6-9.5-9.2C1.1 8.5 3 5 6.4 5c2 0 3.6 1.1 5.6 3.2C14 6.1 15.600 5 17.600 5 21 5 22.900 8.500 21.500 11.800 19.500 16.400 12 21 12 21z" />
+          <path d="M12 21s-7.5-4.6-9.5-9.2C1.1 8.5 3 5 6.4 5c2 0 3.6 1.1 5.6 3.2C14 6.1 15.6 5 17.6 5 21 5 22.9 8.5 21.5 11.8 19.5 16.4 12 21 12 21z" />
         </svg>
         {state.liked ? 'Liked' : 'Like'}
       </button>
@@ -143,13 +143,30 @@ function TileSkeleton() {
   return <div aria-hidden="true" className="h-[200px] animate-pulse rounded-[20px] bg-surface-2" />
 }
 
+function Tab({ active, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`h-10 cursor-pointer rounded-full border px-5 text-sm font-semibold ${
+        active ? 'border-accent bg-accent text-accent-ink' : 'border-line-strong bg-transparent text-ink-soft hover:text-accent'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
 export default function Community() {
   const { user, loading: authLoading } = useAuth()
+  const [onlyFollowing, setOnlyFollowing] = useState(false)
 
   // The extra ?u= only makes the address different for each member. The backend ignores it.
-  const { data, error, loading } = useApi(authLoading ? null : `/community?u=${user?.username ?? ''}`, {
-    auth: true,
-  })
+  const { data, error, loading } = useApi(
+    authLoading ? null : `/community?following=${onlyFollowing && user ? 'true' : 'false'}&u=${user?.username ?? ''}`,
+    { auth: true },
+  )
 
   useEffect(() => {
     document.title = 'Community | Reelix'
@@ -175,9 +192,22 @@ export default function Community() {
         )}
 
         <section aria-labelledby="reviews-h" className="mt-14">
-          <h2 id="reviews-h" className="m-0 text-[28px] font-extrabold tracking-[-0.02em]">
-            Recent reviews
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 id="reviews-h" className="m-0 text-[28px] font-extrabold tracking-[-0.02em]">
+              Recent reviews
+            </h2>
+            {user && (
+              <div className="flex gap-2">
+                <Tab active={!onlyFollowing} onClick={() => setOnlyFollowing(false)}>
+                  Everyone
+                </Tab>
+                <Tab active={onlyFollowing} onClick={() => setOnlyFollowing(true)}>
+                  Following
+                </Tab>
+              </div>
+            )}
+          </div>
+
           <div className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-5" aria-busy={loading}>
             {(loading || authLoading) && !data && Array.from({ length: 4 }, (_, i) => <TileSkeleton key={i} />)}
             {data?.reviews.map((review) => (
@@ -185,7 +215,11 @@ export default function Community() {
             ))}
           </div>
           {data?.reviews.length === 0 && (
-            <p className="mt-6 text-lg text-ink-soft">No reviews yet. Log a film and write the first one.</p>
+            <p className="mt-6 text-lg text-ink-soft">
+              {onlyFollowing
+                ? 'No reviews from the people you follow yet. Open a member’s profile and press Follow.'
+                : 'No reviews yet. Log a film and write the first one.'}
+            </p>
           )}
         </section>
 

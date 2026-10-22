@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
@@ -49,15 +49,74 @@ function PageMessage({ title, children }) {
   )
 }
 
+// Follow / Following. The button changes at once, and goes back if the server says no.
+function FollowButton({ profile, onChange }) {
+  const { user, authApi } = useAuth()
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function toggle() {
+    if (!user) {
+      navigate('/signin')
+      return
+    }
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const result = await authApi(`/users/${encodeURIComponent(profile.username)}/follow`, {
+        method: profile.i_follow ? 'DELETE' : 'PUT',
+      })
+      onChange(result)
+    } catch (err) {
+      setError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={busy}
+        aria-pressed={profile.i_follow}
+        className={`h-11 cursor-pointer rounded-full px-6 text-[15px] font-bold disabled:opacity-60 ${
+          profile.i_follow
+            ? 'border border-accent bg-transparent text-accent'
+            : 'border-0 bg-accent text-accent-ink'
+        }`}
+      >
+        {profile.i_follow ? 'Following' : 'Follow'}
+      </button>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export default function Profile() {
   const { username } = useParams()
   const { loading: authLoading } = useAuth()
   // Wait until we know whether you're signed in, so your own private profile isn't treated as a stranger's.
-  const { data: profile, error, loading } = useApi(authLoading ? null : `/users/${encodeURIComponent(username)}`, { auth: true })
+  const { data, error, loading } = useApi(authLoading ? null : `/users/${encodeURIComponent(username)}`, { auth: true })
+
+  // Follow changes happen on the page at once. "changes" holds the newest numbers from the server.
+  const [changes, setChanges] = useState(null)
+  useEffect(() => {
+    setChanges(null)
+  }, [username, data])
+
+  const profile = data ? { ...data, ...(changes ?? {}) } : null
 
   useEffect(() => {
     document.title = profile ? `@${profile.username} | Reelix` : 'Reelix'
-  }, [profile])
+  }, [profile?.username])
 
   const busy = authLoading || loading
   const name = profile?.display_name || (profile ? `@${profile.username}` : '')
@@ -96,13 +155,26 @@ export default function Profile() {
                   profile.username[0].toUpperCase()
                 )}
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h1 className="m-0 text-[clamp(32px,5vw,52px)] font-extrabold leading-[1.02] tracking-[-0.03em]">{name}</h1>
                 <div className="mt-2 text-[15px] text-muted">
                   @{profile.username} · Joined {joined}
                   {profile.is_you && <span className="ml-3 rounded-full border border-line-strong px-2.5 py-0.5 text-xs">You</span>}
                 </div>
+                {profile.followers != null && (
+                  <div className="mt-2 text-[15px] text-ink-soft">
+                    <span className="font-semibold text-ink">{profile.followers}</span>{' '}
+                    {profile.followers === 1 ? 'follower' : 'followers'} ·{' '}
+                    <span className="font-semibold text-ink">{profile.following}</span> following
+                  </div>
+                )}
               </div>
+              {!profile.is_you && !profile.is_private && (
+                <FollowButton
+                  profile={profile}
+                  onChange={(result) => setChanges({ followers: result.followers, i_follow: result.i_follow })}
+                />
+              )}
             </header>
 
             {profile.bio && <p className="m-0 mt-6 max-w-[640px] text-[17px] leading-[1.6] text-ink-soft">{profile.bio}</p>}
