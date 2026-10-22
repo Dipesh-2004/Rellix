@@ -27,10 +27,10 @@ export const trending = [
 ]
 
 export const curatedLists = [
-  { id: 1, lead: 'Best of', name: 'Studio Ghibli', films: 24, saved: false, bg: 'linear-gradient(180deg, #6fb3d9 0%, #9ccf9a 55%, #3f6b3a 100%)' },
-  { id: 2, lead: 'Mind-Bending', name: 'Thrillers', films: 32, saved: true, bg: 'linear-gradient(180deg, #2a0a0a 0%, #a31515 50%, #2a0a0a 100%)' },
-  { id: 3, lead: 'Feel-Good', name: 'Classics', films: 18, saved: false, bg: 'linear-gradient(180deg, #d9d2c4 0%, #8f877a 55%, #2a2723 100%)' },
-  { id: 4, lead: 'Director', name: 'Spotlight', films: 15, saved: false, bg: 'linear-gradient(180deg, #c89a62 0%, #7a5026 55%, #241608 100%)' },
+  { id: 1, tmdbId: 129, lead: 'Best of', name: 'Studio Ghibli', films: 24, saved: false, bg: 'linear-gradient(180deg, #6fb3d9 0%, #9ccf9a 55%, #3f6b3a 100%)' },
+  { id: 2, tmdbId: 77, lead: 'Mind-Bending', name: 'Thrillers', films: 32, saved: true, bg: 'linear-gradient(180deg, #2a0a0a 0%, #a31515 50%, #2a0a0a 100%)' },
+  { id: 3, tmdbId: 289, lead: 'Feel-Good', name: 'Classics', films: 18, saved: false, bg: 'linear-gradient(180deg, #d9d2c4 0%, #8f877a 55%, #2a2723 100%)' },
+  { id: 4, tmdbId: 27205, lead: 'Director', name: 'Spotlight', films: 15, saved: false, bg: 'linear-gradient(180deg, #c89a62 0%, #7a5026 55%, #241608 100%)' },
 ]
 
 export const footerColumns = [

@@ -3,10 +3,10 @@ import Hero from '../components/home/Hero.jsx'
 import Section from '../components/home/Section.jsx'
 import DiaryCard from '../components/diary/DiaryCard.jsx'
 import MovieCard from '../components/movie/MovieCard.jsx'
-import CollectionCard from '../components/lists/CollectionCard.jsx'
 import SiteFooter from '../components/layout/SiteFooter.jsx'
+import { useAuth } from '../auth/AuthContext.jsx'
 import { useApi } from '../lib/useApi.js'
-import { curatedLists, diaryPreview } from '../data/sample.js'
+import { diaryPreview } from '../data/sample.js'
 
 // A grey placeholder card shown while the real films are loading.
 function PosterSkeleton() {
@@ -19,8 +19,31 @@ function PosterSkeleton() {
   )
 }
 
+// "Because you liked A, B and C"
+function joinTitles(titles) {
+  if (titles.length <= 1) return titles[0] ?? ''
+  return `${titles.slice(0, -1).join(', ')} and ${titles[titles.length - 1]}`
+}
+
 export default function Home() {
+  const { user, loading: authLoading } = useAuth()
   const { data: trending, error, loading } = useApi('/movies/trending')
+
+  // Picks made for this member. Wait until we know who is signed in. The ?u= only makes the
+  // address different for each member, so the row reloads when someone signs in or out.
+  const { data: picks, error: picksError, loading: picksLoading } = useApi(
+    authLoading ? null : `/recommendations?u=${user?.username ?? ''}`,
+    { auth: true },
+  )
+
+  const personal = Boolean(picks?.personal)
+  const picksHeading = personal ? 'Picked for you.' : 'Films worth your time.'
+  const picksLabel = personal ? 'For you' : 'Top rated'
+  const picksText = personal
+    ? `Because you liked ${joinTitles(picks.because)}.`
+    : user
+      ? 'Rate films 4 stars or more and this row will be picked from your taste.'
+      : 'Sign in and rate films you love. We’ll pick new ones for you.'
 
   return (
     <>
@@ -68,15 +91,21 @@ export default function Home() {
       </Section>
 
       <Section
-        id="lists"
-        label="Curated watchlists"
-        heading="Handpicked for you."
-        text="Curated collections from our community and the Reelix team."
-        linkTo="/watchlists"
-        linkLabel="Browse watchlists"
+        id="for-you"
+        label={picksLabel}
+        heading={picksHeading}
+        text={picksText}
+        linkTo="/movies"
+        linkLabel="Browse movies"
       >
-        {curatedLists.map((list) => (
-          <CollectionCard key={list.id} list={list} />
+        {(authLoading || picksLoading) && !picks && Array.from({ length: 6 }, (_, i) => <PosterSkeleton key={i} />)}
+        {picksError && (
+          <p role="alert" className="text-sm text-danger">
+            Couldn’t load your picks. {picksError.message}
+          </p>
+        )}
+        {picks?.movies.map((movie) => (
+          <MovieCard key={movie.id} movie={movie} />
         ))}
       </Section>
 

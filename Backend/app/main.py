@@ -5,7 +5,20 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_db
-from .routers import auth, community, diary, likes, movies, password, profiles, search, stats, users, watchlist
+from .routers import (
+    auth,
+    community,
+    diary,
+    likes,
+    movies,
+    password,
+    profiles,
+    recommendations,
+    search,
+    stats,
+    users,
+    watchlist,
+)
 
 settings = get_settings()
 
@@ -31,6 +44,7 @@ app.include_router(diary.router)
 app.include_router(watchlist.router)
 app.include_router(likes.router)
 app.include_router(stats.router)
+app.include_router(recommendations.router)
 
 
 @app.get("/health")
