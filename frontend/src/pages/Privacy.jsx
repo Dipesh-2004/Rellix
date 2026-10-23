@@ -23,6 +23,7 @@ export default function Privacy() {
         <li>A <strong className="text-ink">private</strong> profile hides your stats, diary, and reviews from other members. Your ratings still count in the film’s total average, as plain numbers that cannot be traced to you.</li>
         <li>A <strong className="text-ink">private</strong> list can only be seen by you.</li>
         <li>Your email address is never shown to other members.</li>
+        <li>The small Reelix team that runs the site can see member email addresses, sign-up dates, and activity counts. They can read the reviews of public profiles, and can hide a review or suspend an account that breaks the rules. They cannot read the diary or reviews of a private profile.</li>
       </ul>
 
       <LegalHeading>Browser storage</LegalHeading>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.jsx'
+import { avatarSrc } from '../../lib/avatar.js'
 
 const NAV = [
   ['Movies', '/movies'],
@@ -15,8 +16,14 @@ const menuItem = 'block w-full cursor-pointer rounded-xl border-0 bg-transparent
 function AccountMenu() {
   const { user, signOut } = useAuth()
   const [open, setOpen] = useState(false)
+  const [brokenSrc, setBrokenSrc] = useState(null)
   const box = useRef(null)
   const { pathname } = useLocation()
+
+  // The member's photo, if they have one and it loads. Otherwise their first letter is shown.
+  const photo = avatarSrc(user.avatar_url)
+  const showPhoto = photo && photo !== brokenSrc
+  const isStaff = user.role === 'admin' || user.role === 'moderator'
 
   // Close the menu when you go to another page, press Esc, or click outside it.
   useEffect(() => setOpen(false), [pathname])
@@ -40,16 +47,25 @@ function AccountMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
-        className="grid h-11 w-11 cursor-pointer place-items-center rounded-full border-0 bg-accent text-lg font-bold text-accent-ink"
+        className="grid h-11 w-11 cursor-pointer place-items-center overflow-hidden rounded-full border-0 bg-accent p-0 text-lg font-bold text-accent-ink"
       >
-        {user.username[0].toUpperCase()}
+        {showPhoto ? (
+          <img
+            src={photo}
+            alt=""
+            onError={() => setBrokenSrc(photo)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          user.username[0].toUpperCase()
+        )}
       </button>
 
       {open && (
         <div role="menu" className="absolute right-0 top-full z-50 mt-3 w-60 rounded-2xl border border-line-strong bg-surface p-2 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
           <div className="px-4 pb-2 pt-2.5">
             <div className="truncate text-[15px] font-semibold">{user.display_name || user.username}</div>
-            <div className="truncate text-sm text-muted">@{user.username}</div>
+            <div className="truncate text-sm text-muted">{user.username}</div>
           </div>
           <div className="my-1 border-t border-line" />
           <Link role="menuitem" to={`/u/${user.username}`} className={menuItem}>
@@ -64,6 +80,11 @@ function AccountMenu() {
           <Link role="menuitem" to="/settings" className={menuItem}>
             Settings
           </Link>
+          {isStaff && (
+            <Link role="menuitem" to="/admin" className={menuItem}>
+              Admin
+            </Link>
+          )}
           <div className="my-1 border-t border-line" />
           <button type="button" role="menuitem" onClick={signOut} className={menuItem}>
             Sign out

@@ -33,6 +33,7 @@ export default function App() {
       <Route path="/lists" element={<Lists />} />
       <Route path="/lists/:id" element={<ListDetail />} />
       <Route path="/community" element={<Community />} />
+      <Route path="/admin" element={<Admin />} />
       <Route path="/admin/reports" element={<Admin />} />
       <Route path="/u/:username" element={<Profile />} />
       <Route path="/settings" element={<Settings />} />
