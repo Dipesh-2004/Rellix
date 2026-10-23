@@ -16,7 +16,7 @@ def community_feed(
     viewer: User | None = Depends(optional_user),
     db: Session = Depends(get_db),
 ):
-    # Newest written reviews. Only from active members with a public profile.
+    # Newest written reviews. Only from active members with a public profile, and not hidden.
     like_count = func.count(ReviewLike.user_id).label("likes")
     query = (
         select(DiaryEntry, User, like_count)
@@ -26,6 +26,7 @@ def community_feed(
             User.status == "active",
             User.is_private.is_(False),
             DiaryEntry.review.is_not(None),
+            DiaryEntry.review_hidden.is_(False),
         )
     )
     # "Following" shows only the people you follow. Signed-out visitors follow nobody.

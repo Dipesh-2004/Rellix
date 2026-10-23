@@ -32,7 +32,8 @@ def community(
         total += n
         weighted += rating * n
 
-    # Reviews: only from members whose profile is public. Most liked first, then newest.
+    # Reviews: only from members whose profile is public, and not hidden by a moderator.
+    # Most liked first, then newest.
     like_count = func.count(ReviewLike.user_id).label("likes")
     rows = db.execute(
         select(DiaryEntry, User, like_count)
@@ -43,6 +44,7 @@ def community(
             User.status == "active",
             User.is_private.is_(False),
             DiaryEntry.review.is_not(None),
+            DiaryEntry.review_hidden.is_(False),
         )
         .group_by(DiaryEntry.id, User.id)
         .order_by(like_count.desc(), DiaryEntry.created_at.desc())

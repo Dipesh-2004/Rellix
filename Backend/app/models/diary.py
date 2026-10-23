@@ -41,6 +41,8 @@ class DiaryEntry(Base):
     poster_url: Mapped[str | None] = mapped_column(Text)
     rating: Mapped[float | None] = mapped_column(Float)
     review: Mapped[str | None] = mapped_column(Text)
+    # A moderator can hide a review from everyone else. The writer still sees it in their diary.
+    review_hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     watched_on: Mapped[date] = mapped_column(Date, nullable=False, server_default=func.current_date())
     rewatch: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())

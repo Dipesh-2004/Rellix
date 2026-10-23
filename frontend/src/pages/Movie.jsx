@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
+import ReportButton from '../components/ui/ReportButton.jsx'
 import LogFilmDialog from '../components/diary/LogFilmDialog.jsx'
 import AddToListDialog from '../components/lists/AddToListDialog.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
@@ -136,7 +137,7 @@ function LikeButton({ review, isOwn, signedIn }) {
           strokeWidth="2"
           strokeLinejoin="round"
         >
-          <path d="M12 21s-7.5-4.6-9.5-9.2C1.1 8.5 3 5 6.4 5c2 0 3.6 1.1 5.6 3.2C14 6.1 15.600 5 17.600 5 21 5 22.900 8.500 21.500 11.800 19.500 16.400 12 21 12 21z" />
+          <path d="M12 21s-7.5-4.6-9.5-9.2C1.1 8.5 3 5 6.4 5c2 0 3.6 1.1 5.6 3.2C14 6.1 15.6 5 17.6 5 21 5 22.9 8.5 21.5 11.8 19.5 16.4 12 21 12 21z" />
         </svg>
         {state.liked ? 'Liked' : 'Like'}
       </button>
@@ -168,7 +169,7 @@ function ReviewCard({ review, me, onEdit }) {
       <p className="m-0 whitespace-pre-line text-base leading-[1.55] text-ink-soft">{review.review}</p>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
         <LikeButton review={review} isOwn={isOwn} signedIn={Boolean(me)} />
-        {isOwn && (
+        {isOwn ? (
           <button
             type="button"
             onClick={() => onEdit(review)}
@@ -176,6 +177,8 @@ function ReviewCard({ review, me, onEdit }) {
           >
             Edit review
           </button>
+        ) : (
+          <ReportButton entryId={review.id} />
         )}
       </div>
     </article>

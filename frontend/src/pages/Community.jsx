@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
 import SiteFooter from '../components/layout/SiteFooter.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
+import ReportButton from '../components/ui/ReportButton.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useApi } from '../lib/useApi.js'
 
@@ -80,6 +81,7 @@ function LikeButton({ review, isOwn }) {
 
 function ReviewTile({ review, me }) {
   const name = review.display_name || review.username
+  const isOwn = me === review.username
   return (
     <article className="flex gap-5 rounded-[20px] border border-line bg-surface p-5">
       <Link
@@ -109,8 +111,9 @@ function ReviewTile({ review, me }) {
 
         <p className="m-0 line-clamp-4 whitespace-pre-line text-[15px] leading-[1.55] text-ink-soft">{review.review}</p>
 
-        <div className="mt-auto">
-          <LikeButton review={review} isOwn={me === review.username} />
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
+          <LikeButton review={review} isOwn={isOwn} />
+          {!isOwn && <ReportButton entryId={review.id} />}
         </div>
       </div>
     </article>
