@@ -125,6 +125,14 @@ export function AuthProvider({ children }) {
     [applySession],
   )
 
+  // "Continue with Google". The credential is the token Google gave the website.
+  const signInWithGoogle = useCallback(
+    async (credential) => {
+      applySession(await api('/auth/google', { method: 'POST', body: { credential } }))
+    },
+    [applySession],
+  )
+
   const resetPassword = useCallback(
     async (token, password) => {
       applySession(await api('/auth/password/reset', { method: 'POST', body: { token, password } }))
@@ -148,8 +156,8 @@ export function AuthProvider({ children }) {
   const updateUser = useCallback((next) => setUser(next), [])
 
   const value = useMemo(
-    () => ({ user, accessToken, loading, authApi, updateUser, signUp, signIn, resetPassword, signOut }),
-    [user, accessToken, loading, authApi, updateUser, signUp, signIn, resetPassword, signOut],
+    () => ({ user, accessToken, loading, authApi, updateUser, signUp, signIn, signInWithGoogle, resetPassword, signOut }),
+    [user, accessToken, loading, authApi, updateUser, signUp, signIn, signInWithGoogle, resetPassword, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

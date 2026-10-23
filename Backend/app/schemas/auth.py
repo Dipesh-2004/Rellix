@@ -25,6 +25,10 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class GoogleIn(BaseModel):
+    credential: str = Field(min_length=1, max_length=4096, description="The token Google gave the website")
+
+
 class RefreshIn(BaseModel):
     refresh_token: str = Field(min_length=1, max_length=200)
 

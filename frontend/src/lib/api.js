@@ -1,5 +1,8 @@
 const BASE = import.meta.env.VITE_API_URL ?? '/api'
 
+// The backend's address. Pictures that live on the backend need it in front of their path.
+export const API_BASE = BASE
+
 export class ApiError extends Error {
   constructor(status, message) {
     super(message)
@@ -21,15 +24,18 @@ function messageFrom(data, fallback) {
 }
 
 export async function api(path, { method = 'GET', body, token } = {}) {
+  // A file upload is sent as it is. Everything else is sent as JSON.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
+
   let res
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
       headers: {
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
     })
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')

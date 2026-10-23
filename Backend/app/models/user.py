@@ -26,6 +26,8 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(20), nullable=False)
     email: Mapped[str] = mapped_column(Text, nullable=False)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    # Google's own id for this person, saved the first time they use "Continue with Google".
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     role: Mapped[str] = mapped_column(Text, nullable=False, default="member", server_default="member")
     status: Mapped[str] = mapped_column(Text, nullable=False, default="active", server_default="active")
     display_name: Mapped[str | None] = mapped_column(Text)

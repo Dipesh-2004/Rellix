@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
 import AuthLayout from '../components/auth/AuthLayout.jsx'
+import GoogleButton from '../components/auth/GoogleButton.jsx'
 import TextField from '../components/auth/TextField.jsx'
 import PasswordField from '../components/auth/PasswordField.jsx'
 
 const glow = 'radial-gradient(70% 80% at 45% 45%, #3FA5C9 0%, #0F4C66 38%, #07121a 70%, #0B0A09 100%)'
 
 export default function SignUp() {
-  const { signUp } = useAuth()
+  const { signUp, signInWithGoogle } = useAuth()
   const navigate = useNavigate()
 
   const [username, setUsername] = useState('')
@@ -63,6 +64,19 @@ export default function SignUp() {
       navigate('/')
     } catch (err) {
       showServerError(err)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function google(credential) {
+    setErrors({})
+    setSubmitting(true)
+    try {
+      await signInWithGoogle(credential)
+      navigate('/')
+    } catch (err) {
+      setErrors({ form: err.message })
     } finally {
       setSubmitting(false)
     }
@@ -163,6 +177,26 @@ export default function SignUp() {
           {submitting ? 'Creating account…' : 'Create account'}
         </button>
       </form>
+
+      <div className="mt-6 flex items-center gap-4 text-sm text-muted">
+        <span className="h-px flex-1 bg-line" />
+        or
+        <span className="h-px flex-1 bg-line" />
+      </div>
+      <div className="mt-6">
+        <GoogleButton onCredential={google} onError={(message) => setErrors({ form: message })} />
+        <p className="mt-3 text-center text-[13px] text-muted">
+          By continuing with Google you agree to the{' '}
+          <Link to="/terms" className="underline">
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link to="/privacy" className="underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
+      </div>
 
       <p className="mt-[26px] text-[15px] text-ink-soft">
         Already a member?{' '}

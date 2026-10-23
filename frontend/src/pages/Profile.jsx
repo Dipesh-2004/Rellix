@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
+import { avatarSrc } from '../lib/avatar.js'
 import { useApi } from '../lib/useApi.js'
+
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_PHOTO = 5 * 1024 * 1024
 
 function Stat({ label, value }) {
   return (
@@ -45,6 +49,93 @@ function PageMessage({ title, children }) {
       <Link to="/" className="mt-6 inline-flex h-12 items-center rounded-full bg-accent px-7 font-bold text-accent-ink">
         Back to home
       </Link>
+    </div>
+  )
+}
+
+// The round picture: the member's photo, or their first letter if they have none.
+function AvatarCircle({ profile }) {
+  const src = avatarSrc(profile.avatar_url)
+  return (
+    <div className="grid h-24 w-24 flex-none place-items-center overflow-hidden rounded-full border border-line-strong bg-surface-2 text-4xl font-extrabold text-accent">
+      {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : profile.username[0].toUpperCase()}
+    </div>
+  )
+}
+
+// On your own profile: the picture, with Change photo and Remove under it.
+function AvatarEditor({ profile, onChange }) {
+  const { authApi, updateUser } = useAuth()
+  const input = useRef(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function send(request) {
+    setBusy(true)
+    setError('')
+    try {
+      const me = await request()
+      updateUser(me) // so the rest of the site sees the new photo
+      onChange(me.avatar_url)
+    } catch (err) {
+      setError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function pick(e) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // so choosing the same file again still works
+    if (!file) return
+    if (!PHOTO_TYPES.includes(file.type)) {
+      setError('Please choose a JPEG, PNG or WebP photo.')
+      return
+    }
+    if (file.size > MAX_PHOTO) {
+      setError('That photo is too big. Please use one under 5 MB.')
+      return
+    }
+    const form = new FormData()
+    form.append('file', file)
+    send(() => authApi('/me/avatar', { method: 'POST', body: form }))
+  }
+
+  return (
+    <div className="flex w-24 flex-none flex-col items-center gap-2">
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={busy}
+        aria-label="Change your photo"
+        className="cursor-pointer rounded-full border-0 bg-transparent p-0 disabled:opacity-60"
+      >
+        <AvatarCircle profile={profile} />
+      </button>
+      <input ref={input} type="file" accept={PHOTO_TYPES.join(',')} onChange={pick} className="sr-only" tabIndex={-1} />
+
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={busy}
+        className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-accent hover:underline disabled:opacity-60"
+      >
+        {busy ? 'Saving…' : profile.avatar_url ? 'Change photo' : 'Add photo'}
+      </button>
+      {profile.avatar_url && !busy && (
+        <button
+          type="button"
+          onClick={() => send(() => authApi('/me/avatar', { method: 'DELETE' }))}
+          className="cursor-pointer border-0 bg-transparent p-0 text-[12px] text-muted hover:text-danger"
+        >
+          Remove
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="m-0 w-40 text-center text-[12px] text-danger">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -106,20 +197,21 @@ export default function Profile() {
   // Wait until we know whether you're signed in, so your own private profile isn't treated as a stranger's.
   const { data, error, loading } = useApi(authLoading ? null : `/users/${encodeURIComponent(username)}`, { auth: true })
 
-  // Follow changes happen on the page at once. "changes" holds the newest numbers from the server.
+  // Follow and photo changes show on the page at once. "changes" holds the newest values.
   const [changes, setChanges] = useState(null)
   useEffect(() => {
     setChanges(null)
   }, [username, data])
+  const change = (next) => setChanges((c) => ({ ...(c ?? {}), ...next }))
 
   const profile = data ? { ...data, ...(changes ?? {}) } : null
 
   useEffect(() => {
-    document.title = profile ? `@${profile.username} | Reelix` : 'Reelix'
-  }, [profile?.username])
+    document.title = profile ? `${profile.display_name || profile.username} | Reelix` : 'Reelix'
+  }, [profile?.username, profile?.display_name])
 
   const busy = authLoading || loading
-  const name = profile?.display_name || (profile ? `@${profile.username}` : '')
+  const name = profile?.display_name || profile?.username || ''
   const joined = profile
     ? new Date(profile.joined).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
     : ''
@@ -148,17 +240,15 @@ export default function Profile() {
         {!busy && profile && (
           <>
             <header className="flex flex-wrap items-center gap-6">
-              <div className="grid h-24 w-24 flex-none place-items-center overflow-hidden rounded-full border border-line-strong bg-surface-2 text-4xl font-extrabold text-accent">
-                {profile.avatar_url ? (
-                  <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  profile.username[0].toUpperCase()
-                )}
-              </div>
+              {profile.is_you ? (
+                <AvatarEditor profile={profile} onChange={(avatar_url) => change({ avatar_url })} />
+              ) : (
+                <AvatarCircle profile={profile} />
+              )}
               <div className="min-w-0 flex-1">
                 <h1 className="m-0 text-[clamp(32px,5vw,52px)] font-extrabold leading-[1.02] tracking-[-0.03em]">{name}</h1>
                 <div className="mt-2 text-[15px] text-muted">
-                  @{profile.username} · Joined {joined}
+                  {profile.username} · Joined {joined}
                   {profile.is_you && <span className="ml-3 rounded-full border border-line-strong px-2.5 py-0.5 text-xs">You</span>}
                 </div>
                 {profile.followers != null && (
@@ -172,7 +262,7 @@ export default function Profile() {
               {!profile.is_you && !profile.is_private && (
                 <FollowButton
                   profile={profile}
-                  onChange={(result) => setChanges({ followers: result.followers, i_follow: result.i_follow })}
+                  onChange={(result) => change({ followers: result.followers, i_follow: result.i_follow })}
                 />
               )}
             </header>

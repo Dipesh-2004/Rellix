@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.jsx'
 import AuthLayout from '../components/auth/AuthLayout.jsx'
+import GoogleButton from '../components/auth/GoogleButton.jsx'
 import TextField from '../components/auth/TextField.jsx'
 import PasswordField from '../components/auth/PasswordField.jsx'
 
 const glow = 'radial-gradient(70% 80% at 55% 45%, #E8541E 0%, #8A2C13 36%, #2a0f08 66%, #0B0A09 100%)'
 
 export default function SignIn() {
-  const { signIn } = useAuth()
+  const { signIn, signInWithGoogle } = useAuth()
   const navigate = useNavigate()
 
   const [identifier, setIdentifier] = useState('')
@@ -31,6 +32,19 @@ export default function SignIn() {
     setSubmitting(true)
     try {
       await signIn(identifier.trim(), password)
+      navigate('/')
+    } catch (err) {
+      setErrors({ form: err.message })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function google(credential) {
+    setErrors({})
+    setSubmitting(true)
+    try {
+      await signInWithGoogle(credential)
       navigate('/')
     } catch (err) {
       setErrors({ form: err.message })
@@ -98,6 +112,15 @@ export default function SignIn() {
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+
+      <div className="mt-6 flex items-center gap-4 text-sm text-muted">
+        <span className="h-px flex-1 bg-line" />
+        or
+        <span className="h-px flex-1 bg-line" />
+      </div>
+      <div className="mt-6">
+        <GoogleButton onCredential={google} onError={(message) => setErrors({ form: message })} />
+      </div>
 
       <p className="mt-7 text-[15px] text-ink-soft">
         New to Reelix?{' '}

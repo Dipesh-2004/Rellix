@@ -46,5 +46,6 @@ class RateLimit:
 
 login_limit = RateLimit("login", limit=10, window=60)
 signup_limit = RateLimit("signup", limit=10, window=60 * 60)
+google_limit = RateLimit("google", limit=20, window=60)
 forgot_limit = RateLimit("forgot", limit=5, window=15 * 60)
 reset_limit = RateLimit("reset", limit=10, window=15 * 60)

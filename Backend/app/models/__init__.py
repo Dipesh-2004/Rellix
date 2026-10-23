@@ -1,3 +1,4 @@
+from .avatar import Avatar
 from .diary import DiaryEntry
 from .follow import Follow
 from .like import ReviewLike
@@ -8,6 +9,7 @@ from .user import User
 from .watchlist import WatchlistItem
 
 __all__ = [
+    "Avatar",
     "DiaryEntry",
     "Follow",
     "MovieList",

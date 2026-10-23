@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from .routers import feed
 from .routers import follows
 from .routers import reports
+from .routers import avatars
 
 from .config import get_settings
 from .db import get_db
@@ -53,6 +54,7 @@ app.include_router(recommendations.router)
 app.include_router(feed.router)
 app.include_router(follows.router)
 app.include_router(reports.router)
+app.include_router(avatars.router)
 
 
 

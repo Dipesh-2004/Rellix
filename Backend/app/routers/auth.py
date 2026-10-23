@@ -1,12 +1,16 @@
+import re
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..google_signin import verify_google_token
 from ..models import RefreshToken, User
-from ..ratelimit import login_limit, signup_limit
-from ..schemas.auth import AuthOut, LoginIn, RefreshIn, SignupIn, UserOut
+from ..ratelimit import google_limit, login_limit, signup_limit
+from ..schemas.auth import AuthOut, GoogleIn, LoginIn, RefreshIn, SignupIn, UserOut
 from ..security import (
     as_utc,
     create_access_token,
@@ -78,6 +82,73 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email, username or password is incorrect.")
 
     user.last_login_at = utcnow()
+    return issue_tokens(db, user)
+
+
+def make_username(db: Session, email: str) -> str:
+    """Make a free username from the first part of the email address."""
+    base = re.sub(r"[^A-Za-z0-9_]", "", email.split("@")[0])[:14]
+    if len(base) < 3:
+        base = (base + "member")[:14]
+    candidate = base
+    while db.scalar(select(User.id).where(func.lower(User.username) == candidate.lower())):
+        candidate = f"{base}{secrets.randbelow(10000):04d}"  # at most 18 characters
+    return candidate
+
+
+@router.post("/google", response_model=AuthOut, dependencies=[Depends(google_limit)])
+def google_sign_in(body: GoogleIn, db: Session = Depends(get_db)):
+    claims = verify_google_token(body.credential)
+    sub = claims["sub"]
+    email = claims["email"].lower()
+    now = utcnow()
+
+    user = db.scalar(select(User).where(User.google_sub == sub))
+
+    if user is None:
+        user = db.scalar(select(User).where(func.lower(User.email) == email))
+        if user is not None:
+            # Someone already has an account with this email, so connect Google to it.
+            if user.google_sub is not None and user.google_sub != sub:
+                raise HTTPException(status.HTTP_409_CONFLICT, "That email is linked to a different Google account.")
+            if user.email_verified_at is None:
+                # Nobody has ever proved this email belongs to the person who made the account.
+                # Google just proved it. To be safe, the old password is switched off and old
+                # sign-ins are ended. The real owner can set a new password with "Forgot password".
+                user.password_hash = hash_password(secrets.token_urlsafe(32))
+                db.execute(
+                    update(RefreshToken)
+                    .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+                    .values(revoked_at=now)
+                )
+                user.email_verified_at = now
+            user.google_sub = sub
+        else:
+            # A new member. They have no password, but "Forgot password" can give them one later.
+            name = (claims.get("name") or "").strip()[:50] or None
+            user = User(
+                username=make_username(db, email),
+                email=email,
+                password_hash=hash_password(secrets.token_urlsafe(32)),
+                google_sub=sub,
+                display_name=name,
+                avatar_url=claims.get("picture"),
+                email_verified_at=now,
+            )
+            db.add(user)
+            try:
+                db.flush()
+            except IntegrityError:
+                db.rollback()
+                raise HTTPException(status.HTTP_409_CONFLICT, "That email is already in use.")
+            db.refresh(user)
+
+    if user.status == "suspended":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is suspended.")
+    if user.status != "active":
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "We couldn't sign you in.")
+
+    user.last_login_at = now
     return issue_tokens(db, user)
 
 

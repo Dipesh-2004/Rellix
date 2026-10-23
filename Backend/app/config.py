@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     # Movie data. Optional so the rest of the app still starts without it.
     tmdb_read_token: str = ""
 
+    # "Continue with Google". Optional: while it is empty, Google sign-in answers "not set up yet".
+    google_client_id: str = ""
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, v: str) -> str:
@@ -35,6 +38,13 @@ class Settings(BaseSettings):
         if len(v) < 32:
             raise ValueError("JWT_SECRET must be at least 32 characters. Generate a longer one.")
         return v
+
+    @field_validator("frontend_origin")
+    @classmethod
+    def no_trailing_slash(cls, v: str) -> str:
+        # "https://site.com/" and "https://site.com" are the same place, but the browser's
+        # security check compares them letter by letter. Always keep the form without the slash.
+        return v.strip().rstrip("/")
 
 
 @lru_cache

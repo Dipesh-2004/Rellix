@@ -18,14 +18,16 @@ export default function Hero() {
         }}
       />
 
-      {/* Layer 2: the photo on the right side */}
+      {/* Layer 2: the photo on the right side.
+          A narrower box (md:w-[58%]) means less zoom. A bigger number zooms in more.
+          object-[60%_25%] moves the picture: the first number left/right, the second up/down. */}
       {photoOk ? (
         <img
           src="/hero.jpg"
           alt=""
           aria-hidden="true"
           onError={() => setPhotoOk(false)}
-          className="absolute right-0 top-0 h-full w-full object-cover object-[70%_30%] md:w-[72%]"
+          className="absolute right-0 top-0 h-full w-full object-cover object-[60%_25%] md:w-[58%]"
         />
       ) : (
         <svg
@@ -48,7 +50,7 @@ export default function Hero() {
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(90deg, #0B0A09 0%, rgba(11,10,9,0.92) 28%, rgba(11,10,9,0.35) 58%, rgba(11,10,9,0) 80%), linear-gradient(0deg, #0B0A09 0%, rgba(11,10,9,0) 22%), linear-gradient(180deg, rgba(11,10,9,0.55) 0%, rgba(11,10,9,0) 24%)',
+            'linear-gradient(90deg, #0B0A09 0%, #0B0A09 38%, rgba(11,10,9,0.6) 52%, rgba(11,10,9,0.2) 66%, rgba(11,10,9,0) 82%), linear-gradient(0deg, #0B0A09 0%, rgba(11,10,9,0) 22%), linear-gradient(180deg, rgba(11,10,9,0.55) 0%, rgba(11,10,9,0) 24%)',
         }}
       />
 

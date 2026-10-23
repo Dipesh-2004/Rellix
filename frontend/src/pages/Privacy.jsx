@@ -11,6 +11,7 @@ export default function Privacy() {
       <LegalHeading>What we keep</LegalHeading>
       <ul className="m-0 list-disc pl-6">
         <li>Your account: username, email address, and a scrambled (hashed) version of your password. We never store your real password.</li>
+        <li>If you use “Continue with Google”: your Google name, email address, and profile picture, as Google shares them with us. We never see your Google password.</li>
         <li>What you add: diary entries, ratings, reviews, watchlist, lists, and the members you follow.</li>
         <li>Profile details you choose to add: display name, bio, and picture.</li>
         <li>Reports you send about reviews, so a moderator can look at them.</li>
