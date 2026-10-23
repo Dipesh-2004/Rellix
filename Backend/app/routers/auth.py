@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import RefreshToken, User
+from ..ratelimit import login_limit, signup_limit
 from ..schemas.auth import AuthOut, LoginIn, RefreshIn, SignupIn, UserOut
 from ..security import (
     as_utc,
@@ -33,7 +34,12 @@ def issue_tokens(db: Session, user: User) -> AuthOut:
     )
 
 
-@router.post("/signup", response_model=AuthOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/signup",
+    response_model=AuthOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(signup_limit)],
+)
 def signup(body: SignupIn, db: Session = Depends(get_db)):
     email = body.email.lower()
 
@@ -55,7 +61,7 @@ def signup(body: SignupIn, db: Session = Depends(get_db)):
     return issue_tokens(db, user)
 
 
-@router.post("/login", response_model=AuthOut)
+@router.post("/login", response_model=AuthOut, dependencies=[Depends(login_limit)])
 def login(body: LoginIn, db: Session = Depends(get_db)):
     ident = body.identifier.strip().lower()
     user = db.scalar(

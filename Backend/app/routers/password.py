@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..db import get_db
 from ..models import PasswordResetToken, RefreshToken, User
+from ..ratelimit import forgot_limit, reset_limit
 from ..schemas.auth import AuthOut
 from ..schemas.password import ForgotIn, ResetIn
 from ..security import as_utc, hash_password, hash_token, utcnow
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/auth/password", tags=["auth"])
 RESET_LINK_MINUTES = 30
 
 
-@router.post("/forgot", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/forgot", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(forgot_limit)])
 def forgot(body: ForgotIn, db: Session = Depends(get_db)):
     user = db.scalar(
         select(User).where(func.lower(User.email) == body.email.lower(), User.status == "active")
@@ -50,7 +51,7 @@ def forgot(body: ForgotIn, db: Session = Depends(get_db)):
     return {"message": "If an account exists for that email, a reset link is on its way."}
 
 
-@router.post("/reset", response_model=AuthOut)
+@router.post("/reset", response_model=AuthOut, dependencies=[Depends(reset_limit)])
 def reset(body: ResetIn, db: Session = Depends(get_db)):
     expired = HTTPException(status.HTTP_400_BAD_REQUEST, "This link has expired. Request a new one.")
 
