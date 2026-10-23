@@ -1,13 +1,19 @@
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Query
 
 from .. import tmdb
+from ..mixer import fetch_many, interleave
 from ..schemas.browse import BrowsePage, Genre
 from ..schemas.movie import CastMember, MovieCard, MovieDetail
 
 router = APIRouter(prefix="/movies", tags=["movies"])
+
+# "Trending now" only shows films released in the last RECENT_DAYS days,
+# or coming out in the next UPCOMING_DAYS days. Make these numbers bigger or smaller if you like.
+RECENT_DAYS = 120
+UPCOMING_DAYS = 0
 
 
 def _year(date_text: str | None) -> int | None:
@@ -26,6 +32,7 @@ def to_card(m: dict) -> MovieCard:
         id=m["id"],
         title=m.get("title") or "Untitled",
         year=_year(m.get("release_date")),
+        release_date=m.get("release_date") or None,
         poster_url=tmdb.image(m.get("poster_path")),
         stars=_stars(m.get("vote_average")),
     )
@@ -34,8 +41,40 @@ def to_card(m: dict) -> MovieCard:
 # Keep /trending, /genres and /browse above /{movie_id}, so they are not mistaken for a film number.
 @router.get("/trending", response_model=list[MovieCard])
 def trending():
-    data = tmdb.get("/trending/movie/week")
-    return [to_card(m) for m in data["results"][:12]]
+    """What is new and popular right now, across Hollywood and Indian cinema, mixed together."""
+    today = date.today()
+    newest = (today - timedelta(days=RECENT_DAYS)).isoformat()
+    soonest = (today + timedelta(days=UPCOMING_DAYS)).isoformat()
+
+    def window(language: str) -> dict:
+        return {
+            "with_original_language": language,
+            "sort_by": "popularity.desc",
+            "include_adult": "false",
+            "primary_release_date.gte": newest,
+            "primary_release_date.lte": soonest,
+        }
+
+    # TMDB's own "trending this week" (two pages), and the most popular new films in each language.
+    languages = ["hi", "en", "te", "ta", "ml", "kn"]
+    jobs = [
+        ("/trending/movie/week", {}, 1800),
+        ("/trending/movie/week", {"page": 2}, 1800),
+        *[("/discover/movie", window(lang), 1800) for lang in languages],
+    ]
+    answers = fetch_many(jobs)
+
+    # TMDB's trending list also holds old films. Keep only the recent and upcoming ones.
+    trend = [
+        m
+        for page in answers[:2]
+        for m in page.get("results", [])
+        if newest <= (m.get("release_date") or "") <= soonest
+    ]
+    by_language = [a.get("results", []) for a in answers[2:]]
+
+    mixed = interleave([trend, *by_language], limit=12)
+    return [to_card(m) for m in mixed]
 
 
 @router.get("/genres", response_model=list[Genre])
@@ -91,12 +130,18 @@ def detail(movie_id: int):
         for c in credits.get("cast", [])[:12]
     ]
 
+    # Is the film out yet? By its date if it has one, otherwise by TMDB's own status.
+    release = m.get("release_date") or None
+    released = (release <= date.today().isoformat()) if release else (m.get("status") == "Released")
+
     return MovieDetail(
         id=m["id"],
         title=m.get("title") or "Untitled",
         tagline=m.get("tagline") or None,
         overview=m.get("overview") or None,
         year=_year(m.get("release_date")),
+        release_date=release,
+        released=released,
         runtime_min=m.get("runtime") or None,
         genres=[g["name"] for g in m.get("genres", [])],
         poster_url=tmdb.image(m.get("poster_path")),

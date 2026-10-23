@@ -5,6 +5,7 @@ import Movies from './pages/Movies.jsx'
 import Movie from './pages/Movie.jsx'
 import Diary from './pages/Diary.jsx'
 import Watchlist from './pages/Watchlist.jsx'
+import Interested from './pages/Interested.jsx'
 import Lists from './pages/Lists.jsx'
 import ListDetail from './pages/ListDetail.jsx'
 import Community from './pages/Community.jsx'
@@ -30,6 +31,7 @@ export default function App() {
       <Route path="/watchlist" element={<Watchlist />} />
       {/* The header link says "Watchlists". Until the curated lists exist, it opens your own watchlist. */}
       <Route path="/watchlists" element={<Watchlist />} />
+      <Route path="/interested" element={<Interested />} />
       <Route path="/lists" element={<Lists />} />
       <Route path="/lists/:id" element={<ListDetail />} />
       <Route path="/community" element={<Community />} />

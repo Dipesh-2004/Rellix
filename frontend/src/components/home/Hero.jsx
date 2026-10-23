@@ -8,26 +8,28 @@ export default function Hero() {
 
   return (
     <div className="relative overflow-hidden">
-      {/* Layer 1: the orange glow (also the fallback if there is no photo) */}
+      {/* Layer 1: a soft orange glow behind the photo (also the fallback if there is no photo).
+          To make it weaker, lower the 0.28 and 0.12 numbers. To remove it, set them to 0. */}
       <div
         aria-hidden="true"
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(55% 75% at 68% 42%, #E8541E 0%, #9A3216 32%, #3a130a 58%, rgba(11,10,9,0) 78%)',
+            'radial-gradient(38% 60% at 82% 40%, rgba(232,84,30,0.28) 0%, rgba(154,50,22,0.12) 45%, rgba(11,10,9,0) 75%)',
         }}
       />
 
       {/* Layer 2: the photo on the right side.
           A narrower box (md:w-[58%]) means less zoom. A bigger number zooms in more.
-          object-[60%_25%] moves the picture: the first number left/right, the second up/down. */}
+          object-[60%_25%] moves the picture: the first number left/right, the second up/down.
+          The mask fades the photo's left side to nothing, so there is no hard edge. */}
       {photoOk ? (
         <img
           src="/hero.jpg"
           alt=""
           aria-hidden="true"
           onError={() => setPhotoOk(false)}
-          className="absolute right-0 top-0 h-full w-full object-cover object-[60%_25%] md:w-[58%]"
+          className="absolute right-0 top-0 h-full w-full object-cover object-[60%_25%] md:w-[58%] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.5)_18%,black_42%)] [mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.5)_18%,black_42%)]"
         />
       ) : (
         <svg
@@ -43,14 +45,14 @@ export default function Hero() {
         </svg>
       )}
 
-      {/* Layer 3: fades the photo into black on the left, and a little at the top and bottom,
-          so the headline and the menu stay readable */}
+      {/* Layer 3: a soft shade on the left so the headline stays readable,
+          and a little at the top and bottom for the menu and the next section */}
       <div
         aria-hidden="true"
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(90deg, #0B0A09 0%, #0B0A09 38%, rgba(11,10,9,0.6) 52%, rgba(11,10,9,0.2) 66%, rgba(11,10,9,0) 82%), linear-gradient(0deg, #0B0A09 0%, rgba(11,10,9,0) 22%), linear-gradient(180deg, rgba(11,10,9,0.55) 0%, rgba(11,10,9,0) 24%)',
+            'linear-gradient(90deg, rgba(11,10,9,0.95) 0%, rgba(11,10,9,0.7) 30%, rgba(11,10,9,0.25) 52%, rgba(11,10,9,0) 70%), linear-gradient(0deg, #0B0A09 0%, rgba(11,10,9,0) 22%), linear-gradient(180deg, rgba(11,10,9,0.55) 0%, rgba(11,10,9,0) 24%)',
         }}
       />
 

@@ -5,6 +5,7 @@ class MovieCard(BaseModel):
     id: int
     title: str
     year: int | None = None
+    release_date: str | None = None  # "2026-11-08", or empty when TMDB has no date yet
     poster_url: str | None = None
     stars: float | None = None  # 0 to 5 in half steps, ready for the StarRating component
 
@@ -22,6 +23,8 @@ class MovieDetail(BaseModel):
     tagline: str | None = None
     overview: str | None = None
     year: int | None = None
+    release_date: str | None = None
+    released: bool = True  # false for a film that is not out yet
     runtime_min: int | None = None
     genres: list[str] = []
     poster_url: str | None = None

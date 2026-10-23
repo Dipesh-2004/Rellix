@@ -7,6 +7,7 @@ from .routers import follows
 from .routers import reports
 from .routers import avatars
 from .routers import admin
+from .routers import interests
 
 from .config import get_settings
 from .db import get_db
@@ -57,6 +58,7 @@ app.include_router(follows.router)
 app.include_router(reports.router)
 app.include_router(avatars.router)
 app.include_router(admin.router)
+app.include_router(interests.router)
 
 
 

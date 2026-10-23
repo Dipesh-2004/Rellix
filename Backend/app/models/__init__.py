@@ -1,6 +1,7 @@
 from .avatar import Avatar
 from .diary import DiaryEntry
 from .follow import Follow
+from .interest import Interest
 from .like import ReviewLike
 from .lists import MovieList, MovieListItem
 from .report import Report
@@ -12,6 +13,7 @@ __all__ = [
     "Avatar",
     "DiaryEntry",
     "Follow",
+    "Interest",
     "MovieList",
     "MovieListItem",
     "PasswordResetToken",

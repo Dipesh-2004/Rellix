@@ -77,6 +77,9 @@ function AccountMenu() {
           <Link role="menuitem" to="/watchlist" className={menuItem}>
             Watchlist
           </Link>
+          <Link role="menuitem" to="/interested" className={menuItem}>
+            Interested
+          </Link>
           <Link role="menuitem" to="/settings" className={menuItem}>
             Settings
           </Link>

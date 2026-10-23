@@ -1,19 +1,25 @@
 import random
-from datetime import date
+from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import tmdb
 from ..db import get_db
+from ..mixer import INDIAN_LANGUAGES, fetch_many, interleave
 from ..models import DiaryEntry, User, WatchlistItem
 from ..schemas.movie import MovieCard
 from .movies import to_card
 from .profiles import optional_user
 
 router = APIRouter(tags=["recommendations"])
+
+ROW_SIZE = 12
+
+# "Fresh" films are the ones released in the last FRESH_DAYS days. Make it bigger or smaller if you like.
+FRESH_DAYS = 180
+FRESH_LANGUAGES = ["en", *INDIAN_LANGUAGES]
 
 
 class Recommendations(BaseModel):
@@ -22,11 +28,67 @@ class Recommendations(BaseModel):
     movies: list[MovieCard]
 
 
+def _good_films(language: str, page: int = 1, votes: int = 300, rating: float = 7.0):
+    """A TMDB question: well-liked, popular films in one language. Mostly established films."""
+    return (
+        "/discover/movie",
+        {
+            "with_original_language": language,
+            "sort_by": "popularity.desc",
+            "include_adult": "false",
+            "vote_count.gte": votes,
+            "vote_average.gte": rating,
+            "page": page,
+        },
+        3600,
+    )
+
+
+def _fresh_films(language: str):
+    """A TMDB question: popular films released recently. New films have few votes, so the bar is low."""
+    today = date.today()
+    return (
+        "/discover/movie",
+        {
+            "with_original_language": language,
+            "sort_by": "popularity.desc",
+            "include_adult": "false",
+            "primary_release_date.gte": (today - timedelta(days=FRESH_DAYS)).isoformat(),
+            "primary_release_date.lte": today.isoformat(),
+            "vote_count.gte": 20,
+            "vote_average.gte": 6.0,
+        },
+        1800,
+    )
+
+
 def _fallback(seen: set[int]) -> list[MovieCard]:
-    """For visitors and new members with nothing logged yet: well-loved films."""
-    data = tmdb.get("/movie/top_rated", ttl=3600)
-    picks = [m for m in data["results"] if m["id"] not in seen and m.get("poster_path")]
-    return [to_card(m) for m in picks[:12]]
+    """For visitors and new members with nothing logged yet: a mix of new and well-loved films, from everywhere."""
+    jobs = [
+        ("/movie/top_rated", {}, 3600),
+        *[_fresh_films(lang) for lang in FRESH_LANGUAGES],
+        *[
+            (
+                "/discover/movie",
+                {
+                    "with_original_language": lang,
+                    "sort_by": "vote_average.desc",
+                    "include_adult": "false",
+                    "vote_count.gte": 300,
+                },
+                3600,
+            )
+            for lang in INDIAN_LANGUAGES
+        ],
+    ]
+    answers = fetch_many(jobs)
+    top = answers[0].get("results", [])
+    fresh = [a.get("results", []) for a in answers[1 : 1 + len(FRESH_LANGUAGES)]]
+    classics = [a.get("results", []) for a in answers[1 + len(FRESH_LANGUAGES) :]]
+
+    # New films first, then a well-loved one, taking turns across languages.
+    mixed = interleave([*fresh[:1], top, *fresh[1:], *classics], ROW_SIZE, skip=seen)
+    return [to_card(m) for m in mixed]
 
 
 @router.get("/recommendations", response_model=Recommendations)
@@ -69,23 +131,62 @@ def recommendations(
     rng.shuffle(items)
     items = items[:3]
 
-    pool: dict[int, list] = {}  # film number -> [score, TMDB data]
+    # Round 1, all at once: "films like this" and the film's own details for each seed,
+    # good Indian films in every language, and fresh releases in every language.
+    jobs = [
+        *[(f"/movie/{tmdb_id}/recommendations", {}, 86400) for tmdb_id, _ in items],
+        *[(f"/movie/{tmdb_id}", {}, 3600) for tmdb_id, _ in items],
+        *[_good_films(lang, page=rng.randint(1, 2)) for lang in INDIAN_LANGUAGES],
+        *[_fresh_films(lang) for lang in FRESH_LANGUAGES],
+    ]
+    answers = fetch_many(jobs)
+    n = len(items)
+    similar_answers = answers[:n]
+    detail_answers = answers[n : 2 * n]
+    indian_answers = answers[2 * n : 2 * n + len(INDIAN_LANGUAGES)]
+    fresh_answers = answers[2 * n + len(INDIAN_LANGUAGES) :]
+
+    indian_lists = [a.get("results", []) for a in indian_answers]
+    fresh_lists = [a.get("results", []) for a in fresh_answers]
+    rng.shuffle(indian_lists)  # so the languages take turns in a different order each day
+    rng.shuffle(fresh_lists)
+
+    # A: films similar to the seeds, in any language. A film suggested by several seeds scores higher.
+    pool: dict[int, list] = {}
     used: list[str] = []
-    for tmdb_id, title in items:
-        try:
-            data = tmdb.get(f"/movie/{tmdb_id}/recommendations", ttl=86400)
-        except HTTPException:
-            continue  # TMDB doesn't know this film, so skip it
+    for (_, title), data in zip(items, similar_answers):
+        results = data.get("results", [])
+        if not results:
+            continue
         used.append(title)
-        for m in data["results"]:
+        for m in results:
             if m["id"] in seen or not m.get("poster_path") or m.get("vote_count", 0) < 50:
                 continue
             entry = pool.setdefault(m["id"], [0.0, m])
-            # A film suggested by several of your seeds scores higher, and so does a well-rated one.
             entry[0] += 1 + m.get("vote_average", 0) / 10
+    similar = [m for _, m in sorted(pool.values(), key=lambda p: -p[0])]
 
-    ranked = sorted(pool.values(), key=lambda p: -p[0])[:12]
-    if not ranked:
+    # B: good films in the same (non-English) languages as the films this member liked.
+    seed_languages = []
+    for d in detail_answers:
+        lang = d.get("original_language")
+        if lang and lang != "en" and lang not in seed_languages:
+            seed_languages.append(lang)
+    own_language_lists: list[list[dict]] = []
+    if seed_languages:
+        more = fetch_many([_good_films(lang, page=rng.randint(1, 3), votes=100, rating=6.5) for lang in seed_languages])
+        own_language_lists = [a.get("results", []) for a in more]
+    same_language = interleave(own_language_lists, 8, skip=seen)
+
+    # C: top Indian films for everyone, so the row is never Hollywood only.
+    indian = interleave(indian_lists, 8, skip=seen)
+
+    # D: fresh releases from every language, so the row is never only old films.
+    fresh = interleave(fresh_lists, 8, skip=seen)
+
+    if not similar and not same_language:
         return Recommendations(personal=False, because=[], movies=_fallback(seen))
 
-    return Recommendations(personal=True, because=used, movies=[to_card(m) for _, m in ranked])
+    # Mix the four groups in turn: similar, fresh, same language, Indian classics.
+    mixed = interleave([similar, fresh, same_language, indian], ROW_SIZE, skip=seen)
+    return Recommendations(personal=True, because=used, movies=[to_card(m) for m in mixed])

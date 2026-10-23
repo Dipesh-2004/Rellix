@@ -26,6 +26,22 @@ function formatDate(iso) {
   })
 }
 
+// How many days until a date. Today is 0, tomorrow is 1.
+function daysUntil(iso) {
+  const day = new Date(`${iso}T00:00:00`)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return Math.round((day - today) / 86400000)
+}
+
+// The badge text for a film that is not out yet.
+function comingText(iso) {
+  if (!iso) return 'Coming soon · release date not announced'
+  const n = daysUntil(iso)
+  const when = n <= 0 ? '' : n === 1 ? ' · tomorrow' : ` · in ${n} days`
+  return `Coming ${formatDate(iso)}${when}`
+}
+
 function SectionHeading({ label, children, id }) {
   return (
     <>
@@ -204,7 +220,7 @@ const secondaryButton =
 export default function Movie() {
   const { id } = useParams()
   const { data: movie, error, loading } = useApi(`/movies/${id}`)
-  const { user, loading: authLoading } = useAuth()
+  const { user, loading: authLoading, authApi } = useAuth()
   const watchlist = useWatchlist()
   const navigate = useNavigate()
 
@@ -214,6 +230,9 @@ export default function Movie() {
   const [justLogged, setJustLogged] = useState(false)
   const [watchlistBusy, setWatchlistBusy] = useState(false)
   const [watchlistError, setWatchlistError] = useState('')
+  const [interested, setInterested] = useState(false)
+  const [interestBusy, setInterestBusy] = useState(false)
+  const [interestCount, setInterestCount] = useState(0)
 
   // What Reelix members think. "version" goes up after you log or edit, so these numbers reload.
   // The extra ?v= and &u= only make the address different. The backend ignores them.
@@ -222,6 +241,19 @@ export default function Movie() {
     authLoading ? null : `/movies/${id}/community?v=${version}&u=${user?.username ?? ''}`,
     { auth: true },
   )
+
+  // The films you are waiting for, so this page knows whether to show "Interested" as pressed.
+  const { data: interestIds } = useApi(
+    authLoading || !user ? null : `/interests/ids?u=${user.username}`,
+    { auth: true },
+  )
+
+  // How many members are waiting for this film.
+  const { data: interestStats } = useApi(`/interests/count/${id}`)
+
+  useEffect(() => {
+    if (interestStats) setInterestCount(interestStats.count)
+  }, [interestStats])
 
   useEffect(() => {
     document.title = movie ? `${movie.title} | Reelix` : 'Reelix'
@@ -233,9 +265,17 @@ export default function Movie() {
     setWatchlistError('')
     setEditing(null)
     setListOpen(false)
+    setInterested(false)
+    setInterestCount(0)
   }, [id])
 
+  useEffect(() => {
+    if (!user) setInterested(false)
+    else if (interestIds && movie) setInterested(interestIds.includes(movie.id))
+  }, [interestIds, movie?.id, user])
+
   const onWatchlist = movie ? watchlist.has(movie.id) : false
+  const notReleased = movie ? movie.released === false : false
 
   function openLog() {
     if (!user) {
@@ -267,6 +307,29 @@ export default function Movie() {
       setWatchlistError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message)
     } finally {
       setWatchlistBusy(false)
+    }
+  }
+
+  // "Interested" in a film that is not out yet. The button and the number change at once, and go back if it fails.
+  async function toggleInterest() {
+    if (!user) {
+      navigate('/signin')
+      return
+    }
+    if (interestBusy) return
+    const was = interested
+    setInterestBusy(true)
+    setWatchlistError('')
+    setInterested(!was)
+    setInterestCount((n) => Math.max(0, n + (was ? -1 : 1)))
+    try {
+      await authApi(`/interests/${movie.id}`, { method: was ? 'DELETE' : 'PUT' })
+    } catch (err) {
+      setInterested(was)
+      setInterestCount((n) => Math.max(0, n + (was ? 1 : -1)))
+      setWatchlistError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message)
+    } finally {
+      setInterestBusy(false)
     }
   }
 
@@ -311,8 +374,19 @@ export default function Movie() {
               </div>
 
               <div className="min-w-0 max-w-[640px] flex-1 basis-[440px]">
+                {notReleased && (
+                  <div className="mb-4 inline-flex items-center rounded-full border border-accent px-4 py-1.5 text-sm font-bold text-accent">
+                    {comingText(movie.release_date)}
+                  </div>
+                )}
+
                 <div className="text-sm text-ink-soft">
-                  {[movie.year, movie.runtime_min && `${movie.runtime_min} min`].filter(Boolean).join(' · ')}
+                  {[
+                    !notReleased && movie.release_date ? `Released ${formatDate(movie.release_date)}` : movie.year,
+                    movie.runtime_min && `${movie.runtime_min} min`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                   {movie.director && (
                     <>
                       {' · Directed by '}
@@ -340,33 +414,51 @@ export default function Movie() {
                 )}
 
                 <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={openLog}
-                    className="h-[52px] cursor-pointer rounded-full border-0 bg-accent px-8 text-base font-bold text-accent-ink"
-                  >
-                    Log this film
-                  </button>
-                  <button
-                    type="button"
-                    onClick={toggleWatchlist}
-                    aria-pressed={onWatchlist}
-                    className={`${secondaryButton} ${onWatchlist ? 'border-accent text-accent' : 'border-ink/35 text-ink'}`}
-                  >
-                    <svg
-                      aria-hidden="true"
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill={onWatchlist ? 'currentColor' : 'none'}
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinejoin="round"
+                  {notReleased ? (
+                    <button
+                      type="button"
+                      onClick={toggleInterest}
+                      disabled={interestBusy}
+                      aria-pressed={interested}
+                      className={`h-[52px] cursor-pointer rounded-full px-8 text-base font-bold disabled:opacity-60 ${
+                        interested
+                          ? 'border border-accent bg-transparent text-accent'
+                          : 'border-0 bg-accent text-accent-ink'
+                      }`}
                     >
-                      <path d="M6 3h12v18l-6-4-6 4z" />
-                    </svg>
-                    {onWatchlist ? 'On your watchlist' : 'Watchlist'}
-                  </button>
+                      {interested ? '✓ Interested' : 'Interested'}
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={openLog}
+                        className="h-[52px] cursor-pointer rounded-full border-0 bg-accent px-8 text-base font-bold text-accent-ink"
+                      >
+                        Log this film
+                      </button>
+                      <button
+                        type="button"
+                        onClick={toggleWatchlist}
+                        aria-pressed={onWatchlist}
+                        className={`${secondaryButton} ${onWatchlist ? 'border-accent text-accent' : 'border-ink/35 text-ink'}`}
+                      >
+                        <svg
+                          aria-hidden="true"
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill={onWatchlist ? 'currentColor' : 'none'}
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M6 3h12v18l-6-4-6 4z" />
+                        </svg>
+                        {onWatchlist ? 'On your watchlist' : 'Watchlist'}
+                      </button>
+                    </>
+                  )}
                   <button type="button" onClick={openLists} className={`${secondaryButton} border-ink/35 text-ink`}>
                     <svg
                       aria-hidden="true"
@@ -384,6 +476,23 @@ export default function Movie() {
                   </button>
                 </div>
 
+                {notReleased && (
+                  <div className="mt-5 inline-flex items-center gap-2 text-[15px] font-semibold text-ink">
+                    <span className="text-accent">♥</span>
+                    {interestCount} {interestCount === 1 ? 'member is' : 'members are'} interested
+                  </div>
+                )}
+
+                {notReleased && (
+                  <p className="mt-4 max-w-[480px] text-[15px] text-ink-soft">
+                    This film isn’t out yet. Press <strong className="text-ink">Interested</strong> to keep it on your{' '}
+                    <Link to="/interested" className="font-semibold text-accent underline">
+                      Coming soon
+                    </Link>{' '}
+                    list. It leaves the list once it’s released.
+                  </p>
+                )}
+
                 {justLogged && (
                   <p role="status" className="mt-4 text-[15px] text-accent">
                     Added to your diary. <Link to="/diary" className="font-semibold underline">View diary</Link>
@@ -399,7 +508,9 @@ export default function Movie() {
               <aside aria-label="Ratings" className="min-w-0 max-w-[360px] flex-1 basis-[300px] rounded-[20px] border border-line bg-surface/90 p-6">
                 <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Ratings</div>
 
-                {community?.count > 0 ? (
+                {notReleased ? (
+                  <p className="mt-3 text-sm text-ink-soft">Ratings open once the film is released.</p>
+                ) : community?.count > 0 ? (
                   <>
                     <div className="mt-3 flex items-baseline gap-3">
                       <span className="text-5xl font-extrabold leading-none tracking-[-0.03em]">
@@ -415,7 +526,7 @@ export default function Movie() {
                   <p className="mt-3 text-sm text-ink-soft">No Reelix ratings yet. Be the first to rate this film.</p>
                 )}
 
-                {movie.stars != null && (
+                {!notReleased && movie.stars != null && (
                   <div className="mt-4 flex items-center gap-2 text-sm text-muted">
                     <span>On TMDB</span>
                     <StarRating value={movie.stars} className="text-sm" />
@@ -423,15 +534,19 @@ export default function Movie() {
                   </div>
                 )}
 
-                <div className="mt-5 border-t border-line pt-4 text-sm text-ink-soft">Your rating</div>
-                {community?.your_rating != null ? (
-                  <StarRating value={community.your_rating} className="mt-1.5 text-[26px]" />
-                ) : (
+                {!notReleased && (
                   <>
-                    <div role="img" aria-label="Not rated yet" className="mt-1.5 text-[26px] tracking-[4px] text-line">
-                      ★★★★★
-                    </div>
-                    {community?.you_logged && <div className="mt-1 text-xs text-muted">You logged this film without a rating.</div>}
+                    <div className="mt-5 border-t border-line pt-4 text-sm text-ink-soft">Your rating</div>
+                    {community?.your_rating != null ? (
+                      <StarRating value={community.your_rating} className="mt-1.5 text-[26px]" />
+                    ) : (
+                      <>
+                        <div role="img" aria-label="Not rated yet" className="mt-1.5 text-[26px] tracking-[4px] text-line">
+                          ★★★★★
+                        </div>
+                        {community?.you_logged && <div className="mt-1 text-xs text-muted">You logged this film without a rating.</div>}
+                      </>
+                    )}
                   </>
                 )}
               </aside>
@@ -455,22 +570,24 @@ export default function Movie() {
             </section>
           )}
 
-          <section aria-labelledby="reviews-h">
-            <SectionHeading label="Reviews" id="reviews-h">
-              Popular reviews
-            </SectionHeading>
-            {community?.reviews.length > 0 ? (
-              <div className="mt-7 grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5">
-                {community.reviews.map((review) => (
-                  <ReviewCard key={review.id} review={review} me={user?.username} onEdit={setEditing} />
-                ))}
-              </div>
-            ) : (
-              <p className="mt-6 text-lg text-ink-soft">
-                {community ? 'No reviews yet. Log this film and be the first to write one.' : ' '}
-              </p>
-            )}
-          </section>
+          {!notReleased && (
+            <section aria-labelledby="reviews-h">
+              <SectionHeading label="Reviews" id="reviews-h">
+                Popular reviews
+              </SectionHeading>
+              {community?.reviews.length > 0 ? (
+                <div className="mt-7 grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5">
+                  {community.reviews.map((review) => (
+                    <ReviewCard key={review.id} review={review} me={user?.username} onEdit={setEditing} />
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-6 text-lg text-ink-soft">
+                  {community ? 'No reviews yet. Log this film and be the first to write one.' : ' '}
+                </p>
+              )}
+            </section>
+          )}
         </main>
       )}
 
