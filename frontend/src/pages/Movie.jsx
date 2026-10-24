@@ -53,18 +53,31 @@ function SectionHeading({ label, children, id }) {
   )
 }
 
-function CastCard({ person }) {
+// One cast or crew member. Click to open their page. "big" is the larger, centred look used for crew.
+function CastCard({ person, big = false }) {
   return (
-    <li className="w-[120px] flex-none">
-      <div className="grid h-24 w-24 place-items-center overflow-hidden rounded-full border border-line bg-surface-2 text-[28px] font-extrabold text-muted">
-        {person.profile_url ? (
-          <img src={person.profile_url} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : (
-          initials(person.name)
+    <li className={big ? 'w-[180px] flex-none text-center' : 'w-[120px] flex-none'}>
+      <Link to={`/person/${person.id}`} className="group block">
+        <div
+          className={`grid place-items-center overflow-hidden rounded-full border border-line bg-surface-2 font-extrabold text-muted group-hover:border-accent ${
+            big ? 'mx-auto h-[150px] w-[150px] text-[40px]' : 'h-24 w-24 text-[28px]'
+          }`}
+        >
+          {person.profile_url ? (
+            <img src={person.profile_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            initials(person.name)
+          )}
+        </div>
+        <div className={`mt-3 font-semibold leading-tight group-hover:text-accent ${big ? 'text-[17px]' : 'text-[15px]'}`}>
+          {person.name}
+        </div>
+        {person.character && (
+          <div className={`mt-0.5 text-muted ${big ? 'text-[15px] font-semibold' : 'text-[13px]'}`}>
+            {person.character}
+          </div>
         )}
-      </div>
-      <div className="mt-3 text-[15px] font-semibold leading-tight">{person.name}</div>
-      {person.character && <div className="mt-0.5 text-[13px] text-muted">{person.character}</div>}
+      </Link>
     </li>
   )
 }
@@ -277,6 +290,18 @@ export default function Movie() {
   const onWatchlist = movie ? watchlist.has(movie.id) : false
   const notReleased = movie ? movie.released === false : false
 
+  // The crew list. For now it holds the director. Writers, composers and so on can be added here later.
+  const crew = movie?.director_id
+    ? [
+        {
+          id: movie.director_id,
+          name: movie.director,
+          profile_url: movie.director_photo_url,
+          character: 'Director',
+        },
+      ]
+    : []
+
   function openLog() {
     if (!user) {
       navigate('/signin')
@@ -390,7 +415,16 @@ export default function Movie() {
                   {movie.director && (
                     <>
                       {' · Directed by '}
-                      <span className="font-semibold text-ink">{movie.director}</span>
+                      {movie.director_id ? (
+                        <Link
+                          to={`/person/${movie.director_id}`}
+                          className="font-semibold text-ink hover:text-accent"
+                        >
+                          {movie.director}
+                        </Link>
+                      ) : (
+                        <span className="font-semibold text-ink">{movie.director}</span>
+                      )}
                     </>
                   )}
                 </div>
@@ -557,10 +591,23 @@ export default function Movie() {
 
       {movie && (
         <main className="gutter flex flex-col gap-[72px] pb-20">
+          {crew.length > 0 && (
+            <section aria-labelledby="crew-h">
+              <SectionHeading label="Crew" id="crew-h">
+                Crew
+              </SectionHeading>
+              <ul className="m-0 mt-7 flex list-none flex-wrap gap-8 p-0">
+                {crew.map((person) => (
+                  <CastCard key={`${person.id}-${person.character}`} person={person} big />
+                ))}
+              </ul>
+            </section>
+          )}
+
           {movie.cast?.length > 0 && (
             <section aria-labelledby="cast-h">
               <SectionHeading label="Cast" id="cast-h">
-                Cast and crew
+                Cast
               </SectionHeading>
               <ul className="m-0 mt-7 flex list-none gap-7 overflow-x-auto p-0 pb-3.5">
                 {movie.cast.map((person) => (

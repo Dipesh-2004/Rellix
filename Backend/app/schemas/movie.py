@@ -31,6 +31,8 @@ class MovieDetail(BaseModel):
     backdrop_url: str | None = None
     stars: float | None = None
     director: str | None = None
+    director_id: int | None = None
+    director_photo_url: str | None = None
     cast: list[CastMember] = []
 
 

@@ -119,7 +119,8 @@ def detail(movie_id: int):
     m = tmdb.get(f"/movie/{movie_id}", {"append_to_response": "credits"}, ttl=3600)
     credits = m.get("credits") or {}
 
-    director = next((c["name"] for c in credits.get("crew", []) if c.get("job") == "Director"), None)
+    # The whole director entry, so we have the name, the number for their page, and their photo.
+    director = next((c for c in credits.get("crew", []) if c.get("job") == "Director"), None)
     cast = [
         CastMember(
             id=c["id"],
@@ -147,6 +148,8 @@ def detail(movie_id: int):
         poster_url=tmdb.image(m.get("poster_path")),
         backdrop_url=tmdb.image(m.get("backdrop_path"), "w1280"),
         stars=_stars(m.get("vote_average")),
-        director=director,
+        director=director["name"] if director else None,
+        director_id=director["id"] if director else None,
+        director_photo_url=tmdb.image(director.get("profile_path"), "w185") if director else None,
         cast=cast,
     )
