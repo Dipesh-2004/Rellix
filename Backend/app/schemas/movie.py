@@ -27,6 +27,12 @@ class MovieDetail(BaseModel):
     released: bool = True  # false for a film that is not out yet
     runtime_min: int | None = None
     genres: list[str] = []
+    countries: list[str] = []
+    language: str | None = None
+    age_rating: str | None = None  # "PG-13", "A", "UA"... whatever the official rating is
+    imdb_id: str | None = None
+    imdb_rating: float | None = None  # out of 10
+    imdb_votes: str | None = None  # "2.3M"
     poster_url: str | None = None
     backdrop_url: str | None = None
     stars: float | None = None

@@ -21,6 +21,7 @@ class Settings(BaseSettings):
 
     # "Continue with Google". Optional: while it is empty, Google sign-in answers "not set up yet".
     google_client_id: str = ""
+    omdb_api_key: str = ""
 
     @field_validator("database_url")
     @classmethod

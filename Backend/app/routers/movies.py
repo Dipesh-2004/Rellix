@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Query
 
-from .. import tmdb
+from .. import omdb, tmdb
 from ..mixer import fetch_many, interleave
 from ..schemas.browse import BrowsePage, Genre
 from ..schemas.movie import CastMember, MovieCard, MovieDetail
@@ -15,6 +15,12 @@ router = APIRouter(prefix="/movies", tags=["movies"])
 RECENT_DAYS = 120
 UPCOMING_DAYS = 0
 
+# TMDB's long country names, made short.
+SHORT_COUNTRY = {
+    "United States of America": "USA",
+    "United Kingdom": "UK",
+}
+
 
 def _year(date_text: str | None) -> int | None:
     date_text = date_text or ""
@@ -24,6 +30,29 @@ def _year(date_text: str | None) -> int | None:
 def _stars(vote: float | None) -> float | None:
     # TMDB rates out of 10. We show 5 stars in half steps, so 7.8 becomes 4.0 stars.
     return round(vote) / 2 if vote else None
+
+
+def _age_rating(m: dict) -> str | None:
+    """The official age rating. India first, then the US, then the UK, then anything else."""
+    by_country: dict[str, str] = {}
+    for entry in (m.get("release_dates") or {}).get("results", []):
+        for d in entry.get("release_dates", []):
+            cert = (d.get("certification") or "").strip()
+            if cert:
+                by_country.setdefault(entry.get("iso_3166_1"), cert)
+    for country in ("IN", "US", "GB"):
+        if country in by_country:
+            return by_country[country]
+    return next(iter(by_country.values()), None)
+
+
+def _language(m: dict) -> str | None:
+    spoken = m.get("spoken_languages") or []
+    original = m.get("original_language")
+    for lang in spoken:
+        if lang.get("iso_639_1") == original and lang.get("english_name"):
+            return lang["english_name"]
+    return spoken[0].get("english_name") if spoken else None
 
 
 def to_card(m: dict) -> MovieCard:
@@ -116,7 +145,7 @@ def browse(
 
 @router.get("/{movie_id}", response_model=MovieDetail)
 def detail(movie_id: int):
-    m = tmdb.get(f"/movie/{movie_id}", {"append_to_response": "credits"}, ttl=3600)
+    m = tmdb.get(f"/movie/{movie_id}", {"append_to_response": "credits,release_dates"}, ttl=3600)
     credits = m.get("credits") or {}
 
     # The whole director entry, so we have the name, the number for their page, and their photo.
@@ -126,7 +155,8 @@ def detail(movie_id: int):
             id=c["id"],
             name=c["name"],
             character=c.get("character") or None,
-            profile_url=tmdb.image(c.get("profile_path"), "w185"),
+            # "h632" is TMDB's large size for people photos, so faces stay sharp.
+            profile_url=tmdb.image(c.get("profile_path"), "h632"),
         )
         for c in credits.get("cast", [])[:12]
     ]
@@ -134,6 +164,14 @@ def detail(movie_id: int):
     # Is the film out yet? By its date if it has one, otherwise by TMDB's own status.
     release = m.get("release_date") or None
     released = (release <= date.today().isoformat()) if release else (m.get("status") == "Released")
+
+    countries = [
+        SHORT_COUNTRY.get(c["name"], c["name"]) for c in m.get("production_countries", []) if c.get("name")
+    ]
+
+    # IMDb rating, from OMDb. Only for films that are out. Empty if there is no key or no rating.
+    imdb_id = m.get("imdb_id") or None
+    imdb = omdb.imdb_info(imdb_id) if released else None
 
     return MovieDetail(
         id=m["id"],
@@ -145,11 +183,17 @@ def detail(movie_id: int):
         released=released,
         runtime_min=m.get("runtime") or None,
         genres=[g["name"] for g in m.get("genres", [])],
+        countries=countries,
+        language=_language(m),
+        age_rating=_age_rating(m),
+        imdb_id=imdb_id,
+        imdb_rating=imdb["rating"] if imdb else None,
+        imdb_votes=imdb["votes"] if imdb else None,
         poster_url=tmdb.image(m.get("poster_path")),
         backdrop_url=tmdb.image(m.get("backdrop_path"), "w1280"),
         stars=_stars(m.get("vote_average")),
         director=director["name"] if director else None,
         director_id=director["id"] if director else None,
-        director_photo_url=tmdb.image(director.get("profile_path"), "w185") if director else None,
+        director_photo_url=tmdb.image(director.get("profile_path"), "h632") if director else None,
         cast=cast,
     )

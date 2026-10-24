@@ -83,7 +83,8 @@ def person(person_id: int = Path(gt=0)):
         deathday=p.get("deathday") or None,
         place_of_birth=p.get("place_of_birth") or None,
         department=department,
-        profile_url=tmdb.image(p.get("profile_path"), "w500"),
+        # "h632" is TMDB's large size for people photos.
+        profile_url=tmdb.image(p.get("profile_path"), "h632"),
         imdb_url=f"https://www.imdb.com/name/{imdb_id}/" if imdb_id else None,
         tmdb_url=f"https://www.themoviedb.org/person/{p['id']}",
         known_for=known,
