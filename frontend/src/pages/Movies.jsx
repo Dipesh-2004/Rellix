@@ -11,6 +11,22 @@ const SORTS = [
   { value: 'new', label: 'Newest' },
 ]
 
+// The code is the two-letter language code TMDB uses.
+const LANGUAGES = [
+  { value: 'hi', label: 'Hindi' },
+  { value: 'en', label: 'English' },
+  { value: 'te', label: 'Telugu' },
+  { value: 'ta', label: 'Tamil' },
+  { value: 'ml', label: 'Malayalam' },
+  { value: 'kn', label: 'Kannada' },
+  { value: 'bn', label: 'Bengali' },
+  { value: 'mr', label: 'Marathi' },
+  { value: 'pa', label: 'Punjabi' },
+  { value: 'gu', label: 'Gujarati' },
+  { value: 'ko', label: 'Korean' },
+  { value: 'ja', label: 'Japanese' },
+]
+
 const chip = (active) =>
   `h-10 cursor-pointer rounded-full border px-4 text-sm font-semibold ${
     active ? 'border-accent bg-accent text-accent-ink' : 'border-line-strong bg-transparent text-ink-soft hover:text-accent'
@@ -21,10 +37,11 @@ const emptyState = { movies: [], page: 0, totalPages: 1, loading: true, error: n
 export default function Movies() {
   const [params, setParams] = useSearchParams()
 
-  // The filters live in the address, like /movies?genre=878&sort=top, so links and Back work.
+  // The filters live in the address, like /movies?genre=878&sort=top&language=hi, so links and Back work.
   const genreParam = Number(params.get('genre'))
   const genre = Number.isInteger(genreParam) && genreParam > 0 ? genreParam : null
   const sort = SORTS.some((s) => s.value === params.get('sort')) ? params.get('sort') : 'popular'
+  const language = LANGUAGES.some((l) => l.value === params.get('language')) ? params.get('language') : null
 
   const { data: genres } = useApi('/movies/genres')
   const [state, setState] = useState(emptyState)
@@ -37,6 +54,7 @@ export default function Movies() {
       try {
         const qs = new URLSearchParams({ sort, page: String(page) })
         if (genre) qs.set('genre', String(genre))
+        if (language) qs.set('language', language)
         const data = await api(`/movies/browse?${qs}`)
         if (id !== latest.current) return
         setState((s) => {
@@ -49,7 +67,7 @@ export default function Movies() {
         setState((s) => ({ ...s, loading: false, error }))
       }
     },
-    [genre, sort],
+    [genre, sort, language],
   )
 
   // Whenever the filters change, start again from page 1.
@@ -96,6 +114,23 @@ export default function Movies() {
                 className={chip(sort === s.value)}
               >
                 {s.label}
+              </button>
+            ))}
+          </div>
+
+          <div role="group" aria-label="Language" className="flex flex-wrap gap-2">
+            <button type="button" aria-pressed={language === null} onClick={() => setFilter({ language: null })} className={chip(language === null)}>
+              All languages
+            </button>
+            {LANGUAGES.map((l) => (
+              <button
+                key={l.value}
+                type="button"
+                aria-pressed={language === l.value}
+                onClick={() => setFilter({ language: l.value })}
+                className={chip(language === l.value)}
+              >
+                {l.label}
               </button>
             ))}
           </div>

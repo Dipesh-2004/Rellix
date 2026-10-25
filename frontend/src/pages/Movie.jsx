@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
 import ReportButton from '../components/ui/ReportButton.jsx'
+import ZoomImage from '../components/ui/ZoomImage.jsx'
 import LogFilmDialog from '../components/diary/LogFilmDialog.jsx'
 import AddToListDialog from '../components/lists/AddToListDialog.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
@@ -24,6 +25,15 @@ function formatDate(iso) {
     month: 'short',
     year: 'numeric',
   })
+}
+
+// 137 minutes becomes "2h 17m".
+function runtimeText(min) {
+  if (!min) return null
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (!h) return `${m}m`
+  return m ? `${h}h ${m}m` : `${h}h`
 }
 
 // How many days until a date. Today is 0, tomorrow is 1.
@@ -53,18 +63,35 @@ function SectionHeading({ label, children, id }) {
   )
 }
 
-// One cast or crew member. Click to open their page. "big" is the larger, centred look used for crew.
+// One small fact under the title: a grey label with a bold value. Nothing is shown when there is no value.
+function InfoItem({ label, children }) {
+  if (!children) return null
+  return (
+    <div>
+      <div className="text-sm text-muted">{label}</div>
+      <div className="mt-1 text-base font-bold text-ink">{children}</div>
+    </div>
+  )
+}
+
+// One cast or crew member, in a round photo. Click to open their page.
+// The photo lines up with the top, so heads and hair are not cut off. "big" is the larger size used for crew.
 function CastCard({ person, big = false }) {
   return (
-    <li className={big ? 'w-[180px] flex-none text-center' : 'w-[120px] flex-none'}>
+    <li className={big ? 'w-[180px] flex-none text-center' : 'w-[132px] flex-none'}>
       <Link to={`/person/${person.id}`} className="group block">
         <div
           className={`grid place-items-center overflow-hidden rounded-full border border-line bg-surface-2 font-extrabold text-muted group-hover:border-accent ${
-            big ? 'mx-auto h-[150px] w-[150px] text-[40px]' : 'h-24 w-24 text-[28px]'
+            big ? 'mx-auto h-[160px] w-[160px] text-[42px]' : 'h-28 w-28 text-[30px]'
           }`}
         >
           {person.profile_url ? (
-            <img src={person.profile_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <img
+              src={person.profile_url}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover object-top"
+            />
           ) : (
             initials(person.name)
           )}
@@ -394,7 +421,12 @@ export default function Movie() {
             <div className="gutter flex flex-wrap items-start gap-12 pb-[72px] pt-10">
               <div className="aspect-[2/3] w-[300px] max-w-full flex-none overflow-hidden rounded-[18px] border border-line-strong bg-surface-2 shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
                 {movie.poster_url && (
-                  <img src={movie.poster_url} alt={`${movie.title} poster`} className="h-full w-full object-cover" />
+                  <ZoomImage
+                    src={movie.poster_url}
+                    alt={`${movie.title} poster`}
+                    className="h-full w-full"
+                    imgClassName="h-full w-full object-cover"
+                  />
                 )}
               </div>
 
@@ -405,36 +437,35 @@ export default function Movie() {
                   </div>
                 )}
 
-                <div className="text-sm text-ink-soft">
-                  {[
-                    !notReleased && movie.release_date ? `Released ${formatDate(movie.release_date)}` : movie.year,
-                    movie.runtime_min && `${movie.runtime_min} min`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  {movie.director && (
-                    <>
-                      {' · Directed by '}
-                      {movie.director_id ? (
-                        <Link
-                          to={`/person/${movie.director_id}`}
-                          className="font-semibold text-ink hover:text-accent"
-                        >
-                          {movie.director}
-                        </Link>
-                      ) : (
-                        <span className="font-semibold text-ink">{movie.director}</span>
-                      )}
-                    </>
-                  )}
+                <div className="text-base text-ink-soft">
+                  {['Movie', movie.year, runtimeText(movie.runtime_min)].filter(Boolean).join(' • ')}
                 </div>
-                <h1 className="m-0 mt-3 text-[clamp(44px,6vw,76px)] font-extrabold leading-[0.95] tracking-[-0.035em]">
+                <h1 className="m-0 mt-2 text-[clamp(44px,6vw,76px)] font-extrabold leading-[0.95] tracking-[-0.035em]">
                   {movie.title}
                 </h1>
                 {movie.tagline && <div className="mt-3.5 text-base italic text-ink-soft">{movie.tagline}</div>}
 
+                <div className="mt-7 flex flex-wrap gap-x-12 gap-y-5">
+                  <InfoItem label="Directed By">
+                    {movie.director &&
+                      (movie.director_id ? (
+                        <Link to={`/person/${movie.director_id}`} className="hover:text-accent">
+                          {movie.director}
+                        </Link>
+                      ) : (
+                        movie.director
+                      ))}
+                  </InfoItem>
+                  <InfoItem label="Release Date">
+                    {movie.release_date ? formatDate(movie.release_date) : notReleased ? 'Not announced' : null}
+                  </InfoItem>
+                  <InfoItem label="Country">{movie.countries?.slice(0, 2).join(', ')}</InfoItem>
+                  <InfoItem label="Language">{movie.language}</InfoItem>
+                  <InfoItem label="Age Rating">{movie.age_rating}</InfoItem>
+                </div>
+
                 {movie.genres?.length > 0 && (
-                  <ul className="m-0 mt-5 flex list-none flex-wrap gap-2 p-0">
+                  <ul className="m-0 mt-6 flex list-none flex-wrap gap-2 p-0">
                     {movie.genres.map((g) => (
                       <li key={g} className="inline-flex h-8 items-center rounded-full border border-ink/30 px-3.5 text-[13px] font-medium">
                         {g}
@@ -560,12 +591,19 @@ export default function Movie() {
                   <p className="mt-3 text-sm text-ink-soft">No Reelix ratings yet. Be the first to rate this film.</p>
                 )}
 
-                {!notReleased && movie.stars != null && (
-                  <div className="mt-4 flex items-center gap-2 text-sm text-muted">
-                    <span>On TMDB</span>
-                    <StarRating value={movie.stars} className="text-sm" />
-                    <span>{movie.stars.toFixed(1)}</span>
-                  </div>
+                {!notReleased && movie.imdb_rating != null && (
+                  <a
+                    href={`https://www.imdb.com/title/${movie.imdb_id}/`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 flex flex-wrap items-center gap-x-2 text-sm text-muted hover:text-accent"
+                  >
+                    <span className="font-bold text-ink">IMDb</span>
+                    <span className="text-accent">★</span>
+                    <span className="font-semibold text-ink">{movie.imdb_rating.toFixed(1)}</span>
+                    <span>/ 10</span>
+                    {movie.imdb_votes && <span>· {movie.imdb_votes} votes</span>}
+                  </a>
                 )}
 
                 {!notReleased && (
@@ -609,7 +647,7 @@ export default function Movie() {
               <SectionHeading label="Cast" id="cast-h">
                 Cast
               </SectionHeading>
-              <ul className="m-0 mt-7 flex list-none gap-7 overflow-x-auto p-0 pb-3.5">
+              <ul className="m-0 mt-7 flex list-none gap-6 overflow-x-auto p-0 pb-3.5">
                 {movie.cast.map((person) => (
                   <CastCard key={person.id} person={person} />
                 ))}

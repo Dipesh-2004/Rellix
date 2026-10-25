@@ -2,11 +2,26 @@ import { Link } from 'react-router-dom'
 import BookmarkButton from '../ui/BookmarkButton.jsx'
 import StarRating from '../ui/StarRating.jsx'
 
+// Today as "2026-10-25", in the member's own time zone. Used to tell released films from coming ones.
+function todayIso() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function shortDate(iso) {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
 // Poster card. rank shows the large lime number used on the Trending row.
 // Works with real data (poster_url, stars) and with the old sample data (bg, rating).
 export default function MovieCard({ movie, rank, className = 'w-[220px] flex-none' }) {
   const stars = movie.stars ?? movie.rating
   const isReal = 'poster_url' in movie // real films from the backend always have this key
+  const comingSoon = Boolean(movie.release_date) && movie.release_date > todayIso()
 
   return (
     <article className={className}>
@@ -37,9 +52,15 @@ export default function MovieCard({ movie, rank, className = 'w-[220px] flex-non
           {movie.title}
         </Link>
       </h3>
-      <div className="mt-1 flex justify-between gap-2 text-sm">
-        <span className="text-muted">{movie.year}</span>
-        {stars != null ? <StarRating value={stars} /> : <span className="text-muted">No rating</span>}
+      <div className="mt-1 flex flex-wrap justify-between gap-x-2 gap-y-1 text-sm">
+        {comingSoon ? (
+          <span className="font-semibold text-accent">Coming {shortDate(movie.release_date)}</span>
+        ) : (
+          <>
+            <span className="text-muted">{movie.release_date ? shortDate(movie.release_date) : movie.year}</span>
+            {stars != null ? <StarRating value={stars} /> : <span className="text-muted">No rating</span>}
+          </>
+        )}
       </div>
     </article>
   )
