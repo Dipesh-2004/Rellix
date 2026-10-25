@@ -15,6 +15,14 @@ router = APIRouter(prefix="/movies", tags=["movies"])
 RECENT_DAYS = 120
 UPCOMING_DAYS = 0
 
+# When "All languages" is chosen, these languages are mixed together on every page.
+# en English, hi Hindi, ko Korean, ja Japanese, te Telugu, ta Tamil, ml Malayalam,
+# kn Kannada, ne Nepali, es Spanish, fr French, zh Chinese.
+MIX_LANGUAGES = ["en", "hi", "ko", "ja", "te", "ta", "ml", "kn", "ne", "es", "fr", "zh"]
+PER_LANGUAGE = 4  # films taken from each language for one page
+TMDB_PAGE_SIZE = 20  # TMDB always gives 20 films per page
+STEPS_PER_TMDB_PAGE = TMDB_PAGE_SIZE // PER_LANGUAGE  # so one TMDB page feeds 5 of our pages
+
 # TMDB's long country names, made short.
 SHORT_COUNTRY = {
     "United States of America": "USA",
@@ -67,10 +75,62 @@ def to_card(m: dict) -> MovieCard:
     )
 
 
+def _mix(lists: list[list[dict]]) -> list[dict]:
+    """Take one film from each list in turn, so no single language fills the page. Skips repeats and films with no poster."""
+    seen: set[int] = set()
+    out: list[dict] = []
+    for i in range(max((len(items) for items in lists), default=0)):
+        for items in lists:
+            if i < len(items):
+                m = items[i]
+                if m["id"] in seen or not m.get("poster_path"):
+                    continue
+                seen.add(m["id"])
+                out.append(m)
+    return out
+
+
+def _discover_params(sort: str, language: str | None, genre: int | None, tmdb_page: int) -> dict:
+    today = date.today()
+    params: dict = {"page": tmdb_page, "include_adult": "false"}
+    if genre:
+        params["with_genres"] = genre
+    if language:
+        params["with_original_language"] = language
+
+    # Films in smaller languages get far fewer votes than Hollywood ones, so ask for fewer votes there.
+    # Nepali has the smallest number of all.
+    if language == "ne":
+        top_votes, new_votes = 3, 1
+    elif language and language != "en":
+        top_votes, new_votes = 50, 3
+    else:
+        top_votes, new_votes = 500, 20
+
+    if sort == "upcoming":
+        # Films that are not out yet, most talked-about first.
+        params["sort_by"] = "popularity.desc"
+        params["primary_release_date.gte"] = (today + timedelta(days=1)).isoformat()
+    elif sort == "popular":
+        params["sort_by"] = "popularity.desc"
+        params["primary_release_date.lte"] = today.isoformat()
+    elif sort == "top":
+        # Without a minimum vote count, films with a single 10/10 vote would be at the top.
+        params["sort_by"] = "vote_average.desc"
+        params["primary_release_date.lte"] = today.isoformat()
+        params["vote_count.gte"] = top_votes
+    else:  # new
+        # Newest first, but only films already released and with a few votes.
+        params["sort_by"] = "primary_release_date.desc"
+        params["primary_release_date.lte"] = today.isoformat()
+        params["vote_count.gte"] = new_votes
+    return params
+
+
 # Keep /trending, /genres and /browse above /{movie_id}, so they are not mistaken for a film number.
 @router.get("/trending", response_model=list[MovieCard])
 def trending():
-    """What is new and popular right now, across Hollywood and Indian cinema, mixed together."""
+    """What is new and popular right now, across Hollywood and world cinema, mixed together."""
     today = date.today()
     newest = (today - timedelta(days=RECENT_DAYS)).isoformat()
     soonest = (today + timedelta(days=UPCOMING_DAYS)).isoformat()
@@ -85,7 +145,7 @@ def trending():
         }
 
     # TMDB's own "trending this week" (two pages), and the most popular new films in each language.
-    languages = ["hi", "en", "te", "ta", "ml", "kn"]
+    languages = ["hi", "en", "te", "ta", "ml", "kn", "ko", "ja"]
     jobs = [
         ("/trending/movie/week", {}, 1800),
         ("/trending/movie/week", {"page": 2}, 1800),
@@ -116,30 +176,33 @@ def genres():
 @router.get("/browse", response_model=BrowsePage)
 def browse(
     genre: int | None = Query(None, gt=0),
-    sort: Literal["popular", "top", "new"] = "popular",
+    sort: Literal["popular", "top", "new", "upcoming"] = "popular",
+    # A two-letter language code like "hi" (Hindi), "te" (Telugu), "ko" (Korean). Empty mixes many languages.
+    language: str | None = Query(None, pattern="^[a-z]{2}$"),
     page: int = Query(1, ge=1, le=500),  # TMDB stops at page 500
 ):
-    params: dict = {"page": page, "include_adult": "false"}
-    if genre:
-        params["with_genres"] = genre
+    if language:
+        data = tmdb.get("/discover/movie", _discover_params(sort, language, genre, page))
+        return BrowsePage(
+            page=data.get("page", page),
+            total_pages=min(data.get("total_pages", 1), 500),
+            movies=[to_card(m) for m in data["results"]],
+        )
 
-    if sort == "popular":
-        params["sort_by"] = "popularity.desc"
-    elif sort == "top":
-        # Without a minimum vote count, films with a single 10/10 vote would be at the top.
-        params["sort_by"] = "vote_average.desc"
-        params["vote_count.gte"] = 500
-    else:  # new
-        # Newest first, but only films already released and with a few votes.
-        params["sort_by"] = "primary_release_date.desc"
-        params["primary_release_date.lte"] = date.today().isoformat()
-        params["vote_count.gte"] = 20
+    # "All languages": take a few films from each language for this page, and mix them.
+    tmdb_page = (page - 1) // STEPS_PER_TMDB_PAGE + 1
+    start = ((page - 1) % STEPS_PER_TMDB_PAGE) * PER_LANGUAGE
+    answers = fetch_many(
+        [("/discover/movie", _discover_params(sort, lang, genre, tmdb_page), 1800) for lang in MIX_LANGUAGES]
+    )
+    lists = [(a.get("results") or [])[start : start + PER_LANGUAGE] for a in answers]
+    mixed = _mix(lists)
 
-    data = tmdb.get("/discover/movie", params)
+    longest = max((a.get("total_pages", 1) for a in answers), default=1)
     return BrowsePage(
-        page=data.get("page", page),
-        total_pages=min(data.get("total_pages", 1), 500),
-        movies=[to_card(m) for m in data["results"]],
+        page=page,
+        total_pages=min(longest * STEPS_PER_TMDB_PAGE, 500),
+        movies=[to_card(m) for m in mixed],
     )
 
 
