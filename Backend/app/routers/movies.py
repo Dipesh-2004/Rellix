@@ -23,6 +23,9 @@ PER_LANGUAGE = 4  # films taken from each language for one page
 TMDB_PAGE_SIZE = 20  # TMDB always gives 20 films per page
 STEPS_PER_TMDB_PAGE = TMDB_PAGE_SIZE // PER_LANGUAGE  # so one TMDB page feeds 5 of our pages
 
+# Trailers are asked for in these languages, so Indian films get their own-language trailers too.
+VIDEO_LANGUAGES = "en,null,hi,te,ta,ml,kn,ko,ja,ne,bn,mr,pa"
+
 # TMDB's long country names, made short.
 SHORT_COUNTRY = {
     "United States of America": "USA",
@@ -61,6 +64,28 @@ def _language(m: dict) -> str | None:
         if lang.get("iso_639_1") == original and lang.get("english_name"):
             return lang["english_name"]
     return spoken[0].get("english_name") if spoken else None
+
+
+def _trailer_key(m: dict) -> str | None:
+    """The YouTube id of the best trailer: real trailers first, official ones, then the film's own language, then newest."""
+    videos = [
+        v
+        for v in (m.get("videos") or {}).get("results", [])
+        if v.get("site") == "YouTube" and v.get("key") and v.get("type") in ("Trailer", "Teaser")
+    ]
+    if not videos:
+        return None
+    original = m.get("original_language")
+    best = max(
+        videos,
+        key=lambda v: (
+            v.get("type") == "Trailer",
+            bool(v.get("official")),
+            v.get("iso_639_1") == original,
+            v.get("published_at") or "",
+        ),
+    )
+    return best["key"]
 
 
 def to_card(m: dict) -> MovieCard:
@@ -208,7 +233,11 @@ def browse(
 
 @router.get("/{movie_id}", response_model=MovieDetail)
 def detail(movie_id: int):
-    m = tmdb.get(f"/movie/{movie_id}", {"append_to_response": "credits,release_dates"}, ttl=3600)
+    m = tmdb.get(
+        f"/movie/{movie_id}",
+        {"append_to_response": "credits,release_dates,videos", "include_video_language": VIDEO_LANGUAGES},
+        ttl=3600,
+    )
     credits = m.get("credits") or {}
 
     # The whole director entry, so we have the name, the number for their page, and their photo.
@@ -252,6 +281,7 @@ def detail(movie_id: int):
         imdb_id=imdb_id,
         imdb_rating=imdb["rating"] if imdb else None,
         imdb_votes=imdb["votes"] if imdb else None,
+        trailer_key=_trailer_key(m),
         poster_url=tmdb.image(m.get("poster_path")),
         backdrop_url=tmdb.image(m.get("backdrop_path"), "w1280"),
         stars=_stars(m.get("vote_average")),

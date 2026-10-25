@@ -33,6 +33,7 @@ class MovieDetail(BaseModel):
     imdb_id: str | None = None
     imdb_rating: float | None = None  # out of 10
     imdb_votes: str | None = None  # "2.3M"
+    trailer_key: str | None = None  # the YouTube video id of the trailer
     poster_url: str | None = None
     backdrop_url: str | None = None
     stars: float | None = None
