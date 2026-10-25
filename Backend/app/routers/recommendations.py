@@ -16,10 +16,15 @@ from .profiles import optional_user
 router = APIRouter(tags=["recommendations"])
 
 ROW_SIZE = 12
+SEED_COUNT = 3  # how many of a member's favourite films the picks are based on
 
 # "Fresh" films are the ones released in the last FRESH_DAYS days. Make it bigger or smaller if you like.
 FRESH_DAYS = 180
-FRESH_LANGUAGES = ["en", *INDIAN_LANGUAGES]
+
+# Languages beyond Hollywood. Nepali is left out because TMDB has too few Nepali films to fill a row.
+WORLD_LANGUAGES = ["ko", "ja"]
+CLASSIC_LANGUAGES = [*INDIAN_LANGUAGES, *WORLD_LANGUAGES]
+FRESH_LANGUAGES = ["en", *CLASSIC_LANGUAGES]
 
 
 class Recommendations(BaseModel):
@@ -78,7 +83,7 @@ def _fallback(seen: set[int]) -> list[MovieCard]:
                 },
                 3600,
             )
-            for lang in INDIAN_LANGUAGES
+            for lang in CLASSIC_LANGUAGES
         ],
     ]
     answers = fetch_many(jobs)
@@ -103,15 +108,16 @@ def recommendations(
     seen = set(db.scalars(select(DiaryEntry.tmdb_id).where(DiaryEntry.user_id == viewer.id)).all())
     seen |= set(db.scalars(select(WatchlistItem.tmdb_id).where(WatchlistItem.user_id == viewer.id)).all())
 
-    # Seeds: films they rated 4 stars or more, newest first. If there are few, add watchlist films.
+    # Seeds: the films they rated highest (4 stars or more), best first, newest first among equals.
+    # No random choice here, so the same member gets the same picks until their own taste changes.
     liked = db.execute(
         select(DiaryEntry.tmdb_id, DiaryEntry.title)
         .where(DiaryEntry.user_id == viewer.id, DiaryEntry.rating >= 4)
-        .order_by(DiaryEntry.watched_on.desc(), DiaryEntry.created_at.desc())
+        .order_by(DiaryEntry.rating.desc(), DiaryEntry.watched_on.desc(), DiaryEntry.created_at.desc())
         .limit(30)
     ).all()
     seeds: dict[int, str] = {tmdb_id: title for tmdb_id, title in liked}
-    if len(seeds) < 3:
+    if len(seeds) < SEED_COUNT:
         saved = db.execute(
             select(WatchlistItem.tmdb_id, WatchlistItem.title)
             .where(WatchlistItem.user_id == viewer.id)
@@ -124,31 +130,31 @@ def recommendations(
     if not seeds:
         return Recommendations(personal=False, because=[], movies=_fallback(seen))
 
-    # Each day, each member gets a different, but steady, choice of 3 seeds.
-    # So the row changes over time, and as they log more films.
-    rng = random.Random(f"{viewer.id}-{date.today().isoformat()}")
-    items = list(seeds.items())
-    rng.shuffle(items)
-    items = items[:3]
+    items = list(seeds.items())[:SEED_COUNT]
+
+    # Once a week, the order of the languages and the page of well-loved films change.
+    # In between, the same member sees the same row.
+    iso = date.today().isocalendar()
+    rng = random.Random(f"{viewer.id}-{iso.year}-W{iso.week}")
 
     # Round 1, all at once: "films like this" and the film's own details for each seed,
-    # good Indian films in every language, and fresh releases in every language.
+    # good films in every language, and fresh releases in every language.
     jobs = [
         *[(f"/movie/{tmdb_id}/recommendations", {}, 86400) for tmdb_id, _ in items],
         *[(f"/movie/{tmdb_id}", {}, 3600) for tmdb_id, _ in items],
-        *[_good_films(lang, page=rng.randint(1, 2)) for lang in INDIAN_LANGUAGES],
+        *[_good_films(lang, page=rng.randint(1, 2)) for lang in CLASSIC_LANGUAGES],
         *[_fresh_films(lang) for lang in FRESH_LANGUAGES],
     ]
     answers = fetch_many(jobs)
     n = len(items)
     similar_answers = answers[:n]
     detail_answers = answers[n : 2 * n]
-    indian_answers = answers[2 * n : 2 * n + len(INDIAN_LANGUAGES)]
-    fresh_answers = answers[2 * n + len(INDIAN_LANGUAGES) :]
+    classic_answers = answers[2 * n : 2 * n + len(CLASSIC_LANGUAGES)]
+    fresh_answers = answers[2 * n + len(CLASSIC_LANGUAGES) :]
 
-    indian_lists = [a.get("results", []) for a in indian_answers]
+    classic_lists = [a.get("results", []) for a in classic_answers]
     fresh_lists = [a.get("results", []) for a in fresh_answers]
-    rng.shuffle(indian_lists)  # so the languages take turns in a different order each day
+    rng.shuffle(classic_lists)  # so the languages take turns in a different order each week
     rng.shuffle(fresh_lists)
 
     # A: films similar to the seeds, in any language. A film suggested by several seeds scores higher.
@@ -178,8 +184,8 @@ def recommendations(
         own_language_lists = [a.get("results", []) for a in more]
     same_language = interleave(own_language_lists, 8, skip=seen)
 
-    # C: top Indian films for everyone, so the row is never Hollywood only.
-    indian = interleave(indian_lists, 8, skip=seen)
+    # C: well-loved films from India, Korea and Japan, so the row is never Hollywood only.
+    classics = interleave(classic_lists, 8, skip=seen)
 
     # D: fresh releases from every language, so the row is never only old films.
     fresh = interleave(fresh_lists, 8, skip=seen)
@@ -187,6 +193,6 @@ def recommendations(
     if not similar and not same_language:
         return Recommendations(personal=False, because=[], movies=_fallback(seen))
 
-    # Mix the four groups in turn: similar, fresh, same language, Indian classics.
-    mixed = interleave([similar, fresh, same_language, indian], ROW_SIZE, skip=seen)
+    # Mix the four groups in turn: similar, fresh, same language, well-loved films.
+    mixed = interleave([similar, fresh, same_language, classics], ROW_SIZE, skip=seen)
     return Recommendations(personal=True, because=used, movies=[to_card(m) for m in mixed])
