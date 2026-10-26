@@ -70,7 +70,7 @@ function InfoItem({ label, children }) {
   if (!children) return null
   return (
     <div>
-      <div className="text-sm text-muted">{label}</div>
+      <div className="text-sm text-ink-soft">{label}</div>
       <div className="mt-1 text-base font-bold text-ink">{children}</div>
     </div>
   )
@@ -257,7 +257,7 @@ function PageSkeleton() {
 }
 
 const secondaryButton =
-  'inline-flex h-[52px] cursor-pointer items-center gap-2.5 rounded-full border bg-bg/40 px-7 text-base font-semibold'
+  'inline-flex h-[52px] cursor-pointer items-center gap-2.5 rounded-full border bg-bg/40 px-7 text-base font-semibold backdrop-blur-sm'
 
 export default function Movie() {
   const { id } = useParams()
@@ -390,6 +390,205 @@ export default function Movie() {
     }
   }
 
+  // The poster, the title with its facts and buttons, and the ratings card.
+  // On a film with a backdrop these sit at the bottom of the full picture. Without one, they sit on the plain page.
+  const topRow = movie && (
+    <div className={`gutter relative z-10 flex flex-wrap items-end gap-x-12 gap-y-8 pb-12 ${hasHero ? 'pt-4' : 'pt-10'}`}>
+      <div className="aspect-[2/3] w-[260px] max-w-full flex-none overflow-hidden rounded-[18px] border border-line-strong bg-surface-2 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+        {movie.poster_url && (
+          <ZoomImage
+            src={movie.poster_url}
+            alt={`${movie.title} poster`}
+            className="h-full w-full"
+            imgClassName="h-full w-full object-cover"
+          />
+        )}
+      </div>
+
+      <div className="min-w-0 max-w-[680px] flex-1 basis-[440px]">
+        {notReleased && (
+          <div className="mb-4 inline-flex items-center rounded-full border border-accent bg-bg/50 px-4 py-1.5 text-sm font-bold text-accent backdrop-blur-sm">
+            {comingText(movie.release_date)}
+          </div>
+        )}
+
+        <div className="text-base text-ink-soft">
+          {['Movie', movie.year, runtimeText(movie.runtime_min)].filter(Boolean).join(' • ')}
+        </div>
+        <h1 className="m-0 mt-2 text-[clamp(40px,5vw,68px)] font-extrabold leading-[0.97] tracking-[-0.035em]">
+          {movie.title}
+        </h1>
+        {movie.tagline && <div className="mt-3 text-base italic text-ink-soft">{movie.tagline}</div>}
+
+        <div className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
+          <InfoItem label="Directed By">
+            {movie.director &&
+              (movie.director_id ? (
+                <Link to={`/person/${movie.director_id}`} className="hover:text-accent">
+                  {movie.director}
+                </Link>
+              ) : (
+                movie.director
+              ))}
+          </InfoItem>
+          <InfoItem label="Release Date">
+            {movie.release_date ? formatDate(movie.release_date) : notReleased ? 'Not announced' : null}
+          </InfoItem>
+          <InfoItem label="Country">{movie.countries?.slice(0, 2).join(', ')}</InfoItem>
+          <InfoItem label="Language">{movie.language}</InfoItem>
+          <InfoItem label="Age Rating">{movie.age_rating}</InfoItem>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          {notReleased ? (
+            <button
+              type="button"
+              onClick={toggleInterest}
+              disabled={interestBusy}
+              aria-pressed={interested}
+              className={`h-[52px] cursor-pointer rounded-full px-8 text-base font-bold disabled:opacity-60 ${
+                interested ? 'border border-accent bg-bg/50 text-accent' : 'border-0 bg-accent text-accent-ink'
+              }`}
+            >
+              {interested ? '✓ Interested' : 'Interested'}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={openLog}
+                className="h-[52px] cursor-pointer rounded-full border-0 bg-accent px-8 text-base font-bold text-accent-ink"
+              >
+                Log this film
+              </button>
+              <button
+                type="button"
+                onClick={toggleWatchlist}
+                aria-pressed={onWatchlist}
+                className={`${secondaryButton} ${onWatchlist ? 'border-accent text-accent' : 'border-ink/35 text-ink'}`}
+              >
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill={onWatchlist ? 'currentColor' : 'none'}
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                >
+                  <path d="M6 3h12v18l-6-4-6 4z" />
+                </svg>
+                {onWatchlist ? 'On your watchlist' : 'Watchlist'}
+              </button>
+            </>
+          )}
+          {movie.trailer_key && (
+            <button
+              type="button"
+              onClick={() => setTrailerOpen(true)}
+              className={`${secondaryButton} border-ink/35 text-ink`}
+            >
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z" />
+              </svg>
+              Trailer
+            </button>
+          )}
+          <button type="button" onClick={openLists} className={`${secondaryButton} border-ink/35 text-ink`}>
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path d="M4 6h12M4 12h12M4 18h8M19 15v6M16 18h6" />
+            </svg>
+            Add to list
+          </button>
+        </div>
+
+        {notReleased && (
+          <div className="mt-4 inline-flex items-center gap-2 text-[15px] font-semibold text-ink">
+            <span className="text-accent">♥</span>
+            {interestCount} {interestCount === 1 ? 'member is' : 'members are'} interested
+          </div>
+        )}
+
+        {justLogged && (
+          <p role="status" className="mt-4 text-[15px] text-accent">
+            Added to your diary. <Link to="/diary" className="font-semibold underline">View diary</Link>
+          </p>
+        )}
+        {watchlistError && (
+          <p role="alert" className="mt-4 text-[15px] text-danger">
+            {watchlistError}
+          </p>
+        )}
+      </div>
+
+      <aside
+        aria-label="Ratings"
+        className="min-w-0 max-w-[360px] flex-1 basis-[300px] rounded-[20px] border border-line bg-surface/80 p-6 backdrop-blur-md"
+      >
+        <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Ratings</div>
+
+        {notReleased ? (
+          <p className="mt-3 text-sm text-ink-soft">Ratings open once the film is released.</p>
+        ) : community?.count > 0 ? (
+          <>
+            <div className="mt-3 flex items-baseline gap-3">
+              <span className="text-5xl font-extrabold leading-none tracking-[-0.03em]">
+                {community.average.toFixed(1)}
+              </span>
+              <span className="text-sm text-muted">
+                average from {community.count} {community.count === 1 ? 'rating' : 'ratings'}
+              </span>
+            </div>
+            <RatingBars distribution={community.distribution} />
+          </>
+        ) : (
+          <p className="mt-3 text-sm text-ink-soft">No Reelix ratings yet. Be the first to rate this film.</p>
+        )}
+
+        {!notReleased && movie.imdb_rating != null && (
+          <a
+            href={`https://www.imdb.com/title/${movie.imdb_id}/`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 flex flex-wrap items-center gap-x-2 text-sm text-muted hover:text-accent"
+          >
+            <span className="font-bold text-ink">IMDb</span>
+            <span className="text-accent">★</span>
+            <span className="font-semibold text-ink">{movie.imdb_rating.toFixed(1)}</span>
+            <span>/ 10</span>
+            {movie.imdb_votes && <span>· {movie.imdb_votes} votes</span>}
+          </a>
+        )}
+
+        {!notReleased && (
+          <>
+            <div className="mt-5 border-t border-line pt-4 text-sm text-ink-soft">Your rating</div>
+            {community?.your_rating != null ? (
+              <StarRating value={community.your_rating} className="mt-1.5 text-[26px]" />
+            ) : (
+              <>
+                <div role="img" aria-label="Not rated yet" className="mt-1.5 text-[26px] tracking-[4px] text-line">
+                  ★★★★★
+                </div>
+                {community?.you_logged && <div className="mt-1 text-xs text-muted">You logged this film without a rating.</div>}
+              </>
+            )}
+          </>
+        )}
+      </aside>
+    </div>
+  )
+
   return (
     <>
       {/* On a film with a big picture, the navbar floats on top of it */}
@@ -409,82 +608,48 @@ export default function Movie() {
 
       {movie && (
         <>
-          {/* The big picture across the top, with the play button for the trailer.
-              Kept short, so the poster, title and buttons all fit on one screen. */}
-          {hasHero && (
-            <div className="relative h-[clamp(220px,24vw,340px)] w-full overflow-hidden bg-surface-2">
-              <img src={movie.backdrop_url} alt="" aria-hidden="true" className="h-full w-full object-cover object-top" />
+          {hasHero ? (
+            // The first screen is the whole picture, with everything laid over the bottom of it
+            <section className="relative flex min-h-[min(100svh,860px)] flex-col overflow-hidden bg-surface-2">
+              <img
+                src={movie.backdrop_url}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 h-full w-full object-cover object-top"
+              />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-[linear-gradient(0deg,#0B0A09_0%,rgba(11,10,9,0.45)_35%,rgba(11,10,9,0)_70%)]"
+                className="absolute inset-0 bg-[linear-gradient(0deg,#0B0A09_0%,rgba(11,10,9,0.88)_26%,rgba(11,10,9,0.35)_58%,rgba(11,10,9,0.25)_100%)]"
               />
-              {movie.trailer_key && (
-                <button
-                  type="button"
-                  onClick={() => setTrailerOpen(true)}
-                  aria-label={`Play ${movie.title} trailer`}
-                  className="absolute left-1/2 top-1/2 grid h-[68px] w-[68px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border-0 bg-black/55 text-white backdrop-blur-sm transition hover:scale-105 hover:bg-black/70"
-                >
-                  <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z" />
-                  </svg>
-                </button>
-              )}
-            </div>
+
+              {/* The free space between the navbar and the poster row. The play button is centred here,
+                  so nothing can cover it and it never overlaps the title. */}
+              <div className="relative z-20 flex min-h-[300px] flex-1 items-center justify-center pt-[100px]">
+                {movie.trailer_key && (
+                  <button
+                    type="button"
+                    onClick={() => setTrailerOpen(true)}
+                    aria-label={`Play ${movie.title} trailer`}
+                    className="grid h-[80px] w-[80px] cursor-pointer place-items-center rounded-full border-0 bg-black/55 text-white backdrop-blur-sm transition hover:scale-105 hover:bg-black/70"
+                  >
+                    <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+
+              {topRow}
+            </section>
+          ) : (
+            topRow
           )}
 
-          <div className={`gutter flex flex-wrap items-start gap-x-12 gap-y-8 pb-[72px] ${hasHero ? '' : 'pt-10'}`}>
-            <div
-              className={`relative z-10 aspect-[2/3] w-[260px] max-w-full flex-none overflow-hidden rounded-[18px] border border-line-strong bg-surface-2 shadow-[0_24px_60px_rgba(0,0,0,0.5)] ${
-                hasHero ? '-mt-[100px]' : ''
-              }`}
-            >
-              {movie.poster_url && (
-                <ZoomImage
-                  src={movie.poster_url}
-                  alt={`${movie.title} poster`}
-                  className="h-full w-full"
-                  imgClassName="h-full w-full object-cover"
-                />
-              )}
-            </div>
-
-            <div className={`min-w-0 max-w-[640px] flex-1 basis-[440px] ${hasHero ? 'pt-4' : ''}`}>
-              {notReleased && (
-                <div className="mb-4 inline-flex items-center rounded-full border border-accent px-4 py-1.5 text-sm font-bold text-accent">
-                  {comingText(movie.release_date)}
-                </div>
-              )}
-
-              <div className="text-base text-ink-soft">
-                {['Movie', movie.year, runtimeText(movie.runtime_min)].filter(Boolean).join(' • ')}
-              </div>
-              <h1 className="m-0 mt-2 text-[clamp(44px,6vw,76px)] font-extrabold leading-[0.95] tracking-[-0.035em]">
-                {movie.title}
-              </h1>
-              {movie.tagline && <div className="mt-3.5 text-base italic text-ink-soft">{movie.tagline}</div>}
-
-              <div className="mt-7 flex flex-wrap gap-x-12 gap-y-5">
-                <InfoItem label="Directed By">
-                  {movie.director &&
-                    (movie.director_id ? (
-                      <Link to={`/person/${movie.director_id}`} className="hover:text-accent">
-                        {movie.director}
-                      </Link>
-                    ) : (
-                      movie.director
-                    ))}
-                </InfoItem>
-                <InfoItem label="Release Date">
-                  {movie.release_date ? formatDate(movie.release_date) : notReleased ? 'Not announced' : null}
-                </InfoItem>
-                <InfoItem label="Country">{movie.countries?.slice(0, 2).join(', ')}</InfoItem>
-                <InfoItem label="Language">{movie.language}</InfoItem>
-                <InfoItem label="Age Rating">{movie.age_rating}</InfoItem>
-              </div>
-
+          {/* Genres and the story, just under the first screen */}
+          {(movie.genres?.length > 0 || movie.overview || notReleased) && (
+            <div className="gutter pb-14 pt-2">
               {movie.genres?.length > 0 && (
-                <ul className="m-0 mt-6 flex list-none flex-wrap gap-2 p-0">
+                <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                   {movie.genres.map((g) => (
                     <li key={g} className="inline-flex h-8 items-center rounded-full border border-ink/30 px-3.5 text-[13px] font-medium">
                       {g}
@@ -494,93 +659,11 @@ export default function Movie() {
               )}
 
               {movie.overview && (
-                <p className="m-0 mt-6 max-w-[560px] text-[17px] leading-[1.6] text-ink-soft">{movie.overview}</p>
-              )}
-
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                {notReleased ? (
-                  <button
-                    type="button"
-                    onClick={toggleInterest}
-                    disabled={interestBusy}
-                    aria-pressed={interested}
-                    className={`h-[52px] cursor-pointer rounded-full px-8 text-base font-bold disabled:opacity-60 ${
-                      interested
-                        ? 'border border-accent bg-transparent text-accent'
-                        : 'border-0 bg-accent text-accent-ink'
-                    }`}
-                  >
-                    {interested ? '✓ Interested' : 'Interested'}
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={openLog}
-                      className="h-[52px] cursor-pointer rounded-full border-0 bg-accent px-8 text-base font-bold text-accent-ink"
-                    >
-                      Log this film
-                    </button>
-                    <button
-                      type="button"
-                      onClick={toggleWatchlist}
-                      aria-pressed={onWatchlist}
-                      className={`${secondaryButton} ${onWatchlist ? 'border-accent text-accent' : 'border-ink/35 text-ink'}`}
-                    >
-                      <svg
-                        aria-hidden="true"
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill={onWatchlist ? 'currentColor' : 'none'}
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M6 3h12v18l-6-4-6 4z" />
-                      </svg>
-                      {onWatchlist ? 'On your watchlist' : 'Watchlist'}
-                    </button>
-                  </>
-                )}
-                {movie.trailer_key && (
-                  <button
-                    type="button"
-                    onClick={() => setTrailerOpen(true)}
-                    className={`${secondaryButton} border-ink/35 text-ink`}
-                  >
-                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z" />
-                    </svg>
-                    Trailer
-                  </button>
-                )}
-                <button type="button" onClick={openLists} className={`${secondaryButton} border-ink/35 text-ink`}>
-                  <svg
-                    aria-hidden="true"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  >
-                    <path d="M4 6h12M4 12h12M4 18h8M19 15v6M16 18h6" />
-                  </svg>
-                  Add to list
-                </button>
-              </div>
-
-              {notReleased && (
-                <div className="mt-5 inline-flex items-center gap-2 text-[15px] font-semibold text-ink">
-                  <span className="text-accent">♥</span>
-                  {interestCount} {interestCount === 1 ? 'member is' : 'members are'} interested
-                </div>
+                <p className="m-0 mt-5 max-w-[760px] text-[18px] leading-[1.65] text-ink-soft">{movie.overview}</p>
               )}
 
               {notReleased && (
-                <p className="mt-4 max-w-[480px] text-[15px] text-ink-soft">
+                <p className="mt-5 max-w-[560px] text-[15px] text-ink-soft">
                   This film isn’t out yet. Press <strong className="text-ink">Interested</strong> to keep it on your{' '}
                   <Link to="/interested" className="font-semibold text-accent underline">
                     Coming soon
@@ -588,77 +671,8 @@ export default function Movie() {
                   list. It leaves the list once it’s released.
                 </p>
               )}
-
-              {justLogged && (
-                <p role="status" className="mt-4 text-[15px] text-accent">
-                  Added to your diary. <Link to="/diary" className="font-semibold underline">View diary</Link>
-                </p>
-              )}
-              {watchlistError && (
-                <p role="alert" className="mt-4 text-[15px] text-danger">
-                  {watchlistError}
-                </p>
-              )}
             </div>
-
-            <aside
-              aria-label="Ratings"
-              className={`min-w-0 max-w-[360px] flex-1 basis-[300px] rounded-[20px] border border-line bg-surface/90 p-6 ${
-                hasHero ? 'mt-4' : ''
-              }`}
-            >
-              <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Ratings</div>
-
-              {notReleased ? (
-                <p className="mt-3 text-sm text-ink-soft">Ratings open once the film is released.</p>
-              ) : community?.count > 0 ? (
-                <>
-                  <div className="mt-3 flex items-baseline gap-3">
-                    <span className="text-5xl font-extrabold leading-none tracking-[-0.03em]">
-                      {community.average.toFixed(1)}
-                    </span>
-                    <span className="text-sm text-muted">
-                      average from {community.count} {community.count === 1 ? 'rating' : 'ratings'}
-                    </span>
-                  </div>
-                  <RatingBars distribution={community.distribution} />
-                </>
-              ) : (
-                <p className="mt-3 text-sm text-ink-soft">No Reelix ratings yet. Be the first to rate this film.</p>
-              )}
-
-              {!notReleased && movie.imdb_rating != null && (
-                <a
-                  href={`https://www.imdb.com/title/${movie.imdb_id}/`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-4 flex flex-wrap items-center gap-x-2 text-sm text-muted hover:text-accent"
-                >
-                  <span className="font-bold text-ink">IMDb</span>
-                  <span className="text-accent">★</span>
-                  <span className="font-semibold text-ink">{movie.imdb_rating.toFixed(1)}</span>
-                  <span>/ 10</span>
-                  {movie.imdb_votes && <span>· {movie.imdb_votes} votes</span>}
-                </a>
-              )}
-
-              {!notReleased && (
-                <>
-                  <div className="mt-5 border-t border-line pt-4 text-sm text-ink-soft">Your rating</div>
-                  {community?.your_rating != null ? (
-                    <StarRating value={community.your_rating} className="mt-1.5 text-[26px]" />
-                  ) : (
-                    <>
-                      <div role="img" aria-label="Not rated yet" className="mt-1.5 text-[26px] tracking-[4px] text-line">
-                        ★★★★★
-                      </div>
-                      {community?.you_logged && <div className="mt-1 text-xs text-muted">You logged this film without a rating.</div>}
-                    </>
-                  )}
-                </>
-              )}
-            </aside>
-          </div>
+          )}
 
           <main className="gutter flex flex-col gap-[72px] pb-20">
             {!notReleased && movie.watch && <WhereToWatch key={movie.id} watch={movie.watch} title={movie.title} />}
