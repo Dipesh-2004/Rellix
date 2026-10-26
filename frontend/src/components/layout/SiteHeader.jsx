@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.jsx'
 import { avatarSrc } from '../../lib/avatar.js'
+import Logo from './Logo.jsx'
 import NotificationBell from './NotificationBell.jsx'
 
 const NAV = [
@@ -110,9 +111,7 @@ export default function SiteHeader({ transparent = false, overlay = false }) {
 
   return (
     <header className={`gutter flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5 ${look}`}>
-      <Link to="/" className="text-[32px] font-extrabold tracking-[-0.04em] text-accent">
-        Reelix
-      </Link>
+      <Logo />
 
       <nav aria-label="Main" className="flex flex-wrap gap-x-9 gap-y-2 text-[15px] font-medium">
         {NAV.map(([label, to]) => (
