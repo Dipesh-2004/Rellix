@@ -5,6 +5,7 @@ import StarRating from '../components/ui/StarRating.jsx'
 import ReportButton from '../components/ui/ReportButton.jsx'
 import ZoomImage from '../components/ui/ZoomImage.jsx'
 import TrailerDialog from '../components/movie/TrailerDialog.jsx'
+import WhereToWatch from '../components/movie/WhereToWatch.jsx'
 import LogFilmDialog from '../components/diary/LogFilmDialog.jsx'
 import AddToListDialog from '../components/lists/AddToListDialog.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
@@ -391,7 +392,8 @@ export default function Movie() {
 
   return (
     <>
-      <SiteHeader />
+      {/* On a film with a big picture, the navbar floats on top of it */}
+      <SiteHeader overlay={hasHero} />
 
       {loading && <PageSkeleton />}
 
@@ -658,6 +660,8 @@ export default function Movie() {
           </div>
 
           <main className="gutter flex flex-col gap-[72px] pb-20">
+            {!notReleased && movie.watch && <WhereToWatch key={movie.id} watch={movie.watch} />}
+
             {crew.length > 0 && (
               <section aria-labelledby="crew-h">
                 <SectionHeading label="Crew" id="crew-h">
@@ -746,7 +750,13 @@ export default function Movie() {
       )}
 
       <footer className="gutter flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-6 text-[13px] text-muted">
-        <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+        <span>
+          This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data by{' '}
+          <a href="https://www.justwatch.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-accent">
+            JustWatch
+          </a>
+          .
+        </span>
         <span className="flex gap-5">
           <Link to="/privacy" className="hover:text-accent">Privacy</Link>
           <Link to="/terms" className="hover:text-accent">Terms</Link>

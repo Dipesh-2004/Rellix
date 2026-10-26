@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 from .. import omdb, tmdb
 from ..mixer import fetch_many, interleave
 from ..schemas.browse import BrowsePage, Genre
-from ..schemas.movie import CastMember, MovieCard, MovieDetail
+from ..schemas.movie import CastMember, MovieCard, MovieDetail, Provider, WatchOptions
 
 router = APIRouter(prefix="/movies", tags=["movies"])
 
@@ -31,6 +31,9 @@ SHORT_COUNTRY = {
     "United States of America": "USA",
     "United Kingdom": "UK",
 }
+
+# The countries we show "where to watch" for.
+WATCH_REGIONS = ("IN", "NP", "US", "GB", "CA", "AU", "DE", "FR", "ES", "JP", "KR", "BR")
 
 
 def _year(date_text: str | None) -> int | None:
@@ -86,6 +89,33 @@ def _trailer_key(m: dict) -> str | None:
         ),
     )
     return best["key"]
+
+
+def _watch(m: dict) -> dict[str, WatchOptions]:
+    """Where the film can be watched, for each country in WATCH_REGIONS. Countries with nothing are left out."""
+    results = (m.get("watch/providers") or {}).get("results") or {}
+
+    def providers(items: list[dict] | None) -> list[Provider]:
+        return [
+            Provider(id=p["provider_id"], name=p["provider_name"], logo_url=tmdb.image(p.get("logo_path"), "w92"))
+            for p in (items or [])
+            if p.get("provider_id") and p.get("provider_name")
+        ]
+
+    out: dict[str, WatchOptions] = {}
+    for region in WATCH_REGIONS:
+        r = results.get(region)
+        if not r:
+            continue
+        options = WatchOptions(
+            link=r.get("link"),
+            stream=providers(r.get("flatrate")),
+            rent=providers(r.get("rent")),
+            buy=providers(r.get("buy")),
+        )
+        if options.stream or options.rent or options.buy:
+            out[region] = options
+    return out
 
 
 def to_card(m: dict) -> MovieCard:
@@ -235,7 +265,7 @@ def browse(
 def detail(movie_id: int):
     m = tmdb.get(
         f"/movie/{movie_id}",
-        {"append_to_response": "credits,release_dates,videos", "include_video_language": VIDEO_LANGUAGES},
+        {"append_to_response": "credits,release_dates,videos,watch/providers", "include_video_language": VIDEO_LANGUAGES},
         ttl=3600,
     )
     credits = m.get("credits") or {}
@@ -289,4 +319,5 @@ def detail(movie_id: int):
         director_id=director["id"] if director else None,
         director_photo_url=tmdb.image(director.get("profile_path"), "h632") if director else None,
         cast=cast,
+        watch=_watch(m) if released else {},
     )

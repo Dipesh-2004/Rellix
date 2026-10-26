@@ -17,6 +17,19 @@ class CastMember(BaseModel):
     profile_url: str | None = None
 
 
+class Provider(BaseModel):
+    id: int
+    name: str
+    logo_url: str | None = None
+
+
+class WatchOptions(BaseModel):
+    link: str | None = None  # TMDB's page for this country, which credits JustWatch
+    stream: list[Provider] = []  # included with a subscription
+    rent: list[Provider] = []
+    buy: list[Provider] = []
+
+
 class MovieDetail(BaseModel):
     id: int
     title: str
@@ -41,6 +54,7 @@ class MovieDetail(BaseModel):
     director_id: int | None = None
     director_photo_url: str | None = None
     cast: list[CastMember] = []
+    watch: dict[str, WatchOptions] = {}  # where to watch, by country code ("IN", "US"...)
 
 
 class PersonCard(BaseModel):

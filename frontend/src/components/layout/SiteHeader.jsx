@@ -99,15 +99,17 @@ function AccountMenu() {
   )
 }
 
-export default function SiteHeader({ transparent = false }) {
+// "transparent" keeps the page's own background, with no line under the bar.
+// "overlay" floats the bar on top of a big picture (the film page), with a soft dark fade so the links stay readable.
+export default function SiteHeader({ transparent = false, overlay = false }) {
   const { user, loading } = useAuth()
 
+  const look = overlay
+    ? 'absolute inset-x-0 top-0 z-30 bg-gradient-to-b from-black/80 via-black/40 to-transparent'
+    : `relative z-20 ${transparent ? '' : 'border-b border-line bg-bg'}`
+
   return (
-    <header
-      className={`gutter relative z-20 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5 ${
-        transparent ? '' : 'border-b border-line bg-bg'
-      }`}
-    >
+    <header className={`gutter flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5 ${look}`}>
       <Link to="/" className="text-[32px] font-extrabold tracking-[-0.04em] text-accent">
         Reelix
       </Link>
