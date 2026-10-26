@@ -32,26 +32,50 @@ function startRegion(watch) {
   return Object.keys(watch)[0] || 'IN'
 }
 
-function Row({ label, items, link }) {
-  if (!items?.length) return null
+// "Netflix Standard with Ads" and "Netflix" are the same service. Show the plain name once.
+function baseName(name) {
+  return name
+    .replace(/\s+(standard|basic|premium)?\s*with\s+ads$/i, '')
+    .replace(/\s+amazon\s+channel$/i, '')
+    .trim()
+}
+
+function uniqueServices(items) {
+  const seen = new Set()
+  const out = []
+  for (const p of items || []) {
+    const name = baseName(p.name)
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ ...p, name })
+  }
+  return out
+}
+
+function Group({ label, items, link }) {
+  const services = uniqueServices(items)
+  if (services.length === 0) return null
   return (
     <div>
-      <div className="text-sm text-muted">{label}</div>
-      <ul className="m-0 mt-2.5 flex list-none flex-wrap gap-3 p-0">
-        {items.map((p) => (
+      <div className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</div>
+      <ul className="m-0 mt-3 flex list-none flex-wrap gap-3 p-0">
+        {services.map((p) => (
           <li key={p.id}>
             <a
               href={link || undefined}
               target="_blank"
               rel="noopener noreferrer"
-              title={p.name}
-              className="block h-14 w-14 overflow-hidden rounded-xl border border-line bg-surface-2 hover:border-accent"
+              className="flex items-center gap-3 rounded-2xl border border-line bg-surface py-2 pl-2 pr-5 transition hover:border-accent"
             >
-              {p.logo_url ? (
-                <img src={p.logo_url} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
-              ) : (
-                <span className="grid h-full w-full place-items-center px-1 text-center text-[10px] font-bold">{p.name}</span>
-              )}
+              <span className="grid h-11 w-11 flex-none place-items-center overflow-hidden rounded-xl bg-surface-2">
+                {p.logo_url ? (
+                  <img src={p.logo_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-xs font-bold">{p.name[0]}</span>
+                )}
+              </span>
+              <span className="text-[15px] font-semibold text-ink">{p.name}</span>
             </a>
           </li>
         ))}
@@ -80,16 +104,19 @@ export default function WhereToWatch({ watch }) {
 
   return (
     <section aria-labelledby="watch-h">
-      <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Where to watch</div>
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="watch-h" className="m-0 text-[36px] font-extrabold leading-[1.05] tracking-[-0.025em]">
-          Watch it now
-        </h2>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Where to watch</div>
+          <h2 id="watch-h" className="m-0 mt-2.5 text-[28px] font-extrabold leading-[1.05] tracking-[-0.02em]">
+            Available on
+          </h2>
+        </div>
         <label className="flex items-center gap-2.5 text-sm text-muted">
-          Country
+          <span className="sr-only">Country</span>
           <select
             value={region}
             onChange={(e) => choose(e.target.value)}
+            aria-label="Country"
             className="h-11 cursor-pointer rounded-full border border-line-strong bg-surface px-4 text-[15px] text-ink"
           >
             {Object.entries(REGIONS).map(([code, name]) => (
@@ -102,15 +129,13 @@ export default function WhereToWatch({ watch }) {
       </div>
 
       {here ? (
-        <div className="mt-7 flex flex-wrap gap-x-14 gap-y-6">
-          <Row label="Stream" items={here.stream} link={here.link} />
-          <Row label="Rent" items={here.rent} link={here.link} />
-          <Row label="Buy" items={here.buy} link={here.link} />
+        <div className="mt-6 flex flex-wrap gap-x-12 gap-y-6">
+          <Group label="Stream" items={here.stream} link={here.link} />
+          <Group label="Rent" items={here.rent} link={here.link} />
+          <Group label="Buy" items={here.buy} link={here.link} />
         </div>
       ) : (
-        <p className="mt-6 text-lg text-ink-soft">
-          Not listed for {REGIONS[region]} right now. Try another country.
-        </p>
+        <p className="mt-6 text-base text-ink-soft">Not listed for {REGIONS[region]} right now. Try another country.</p>
       )}
     </section>
   )
