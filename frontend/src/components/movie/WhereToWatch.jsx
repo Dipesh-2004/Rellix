@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAuthGate } from '../auth/AuthGate.jsx'
 
 const REGIONS = {
   IN: 'India',
@@ -73,7 +74,7 @@ function uniqueServices(items) {
   return out
 }
 
-function Group({ label, items, title, fallback }) {
+function Group({ label, items, title, fallback, gate }) {
   const services = uniqueServices(items)
   if (services.length === 0) return null
   return (
@@ -86,6 +87,10 @@ function Group({ label, items, title, fallback }) {
               href={platformUrl(p.name, title, fallback)}
               target="_blank"
               rel="noopener noreferrer"
+              // Visitors who aren't signed in get the "join Reelix" popup instead of leaving the site.
+              onClick={(e) => {
+                if (!gate('see where to watch this film')) e.preventDefault()
+              }}
               title={`Find ${title || 'this film'} on ${p.name}`}
               className="flex items-center gap-3 rounded-2xl border border-line bg-surface py-2 pl-2 pr-5 transition hover:border-accent"
             >
@@ -108,6 +113,7 @@ function Group({ label, items, title, fallback }) {
 export default function WhereToWatch({ watch, title }) {
   const regions = Object.keys(watch || {})
   const [region, setRegion] = useState(() => startRegion(watch || {}))
+  const { gate, authDialog } = useAuthGate()
 
   // Nothing known in any country: show nothing at all.
   if (regions.length === 0) return null
@@ -151,13 +157,15 @@ export default function WhereToWatch({ watch, title }) {
 
       {here ? (
         <div className="mt-6 flex flex-wrap gap-x-12 gap-y-6">
-          <Group label="Stream" items={here.stream} title={title} fallback={here.link} />
-          <Group label="Rent" items={here.rent} title={title} fallback={here.link} />
-          <Group label="Buy" items={here.buy} title={title} fallback={here.link} />
+          <Group label="Stream" items={here.stream} title={title} fallback={here.link} gate={gate} />
+          <Group label="Rent" items={here.rent} title={title} fallback={here.link} gate={gate} />
+          <Group label="Buy" items={here.buy} title={title} fallback={here.link} gate={gate} />
         </div>
       ) : (
         <p className="mt-6 text-base text-ink-soft">Not listed for {REGIONS[region]} right now. Try another country.</p>
       )}
+
+      {authDialog}
     </section>
   )
 }

@@ -17,6 +17,13 @@ class CastMember(BaseModel):
     profile_url: str | None = None
 
 
+class CrewMember(BaseModel):
+    id: int
+    name: str
+    job: str  # "Director", "Writer, Producer", "Music", "Cinematography"...
+    profile_url: str | None = None
+
+
 class Provider(BaseModel):
     id: int
     name: str
@@ -53,6 +60,7 @@ class MovieDetail(BaseModel):
     director: str | None = None
     director_id: int | None = None
     director_photo_url: str | None = None
+    crew: list[CrewMember] = []  # director, writers, producers, music, cinematography, editor
     cast: list[CastMember] = []
     watch: dict[str, WatchOptions] = {}  # where to watch, by country code ("IN", "US"...)
 

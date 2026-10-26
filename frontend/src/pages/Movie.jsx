@@ -8,6 +8,7 @@ import TrailerDialog from '../components/movie/TrailerDialog.jsx'
 import WhereToWatch from '../components/movie/WhereToWatch.jsx'
 import LogFilmDialog from '../components/diary/LogFilmDialog.jsx'
 import AddToListDialog from '../components/lists/AddToListDialog.jsx'
+import { useAuthGate } from '../components/auth/AuthGate.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useWatchlist } from '../watchlist/WatchlistContext.jsx'
 import { useApi } from '../lib/useApi.js'
@@ -77,11 +78,18 @@ function InfoItem({ label, children }) {
 }
 
 // One cast or crew member, in a round photo. Click to open their page.
+// Visitors who aren't signed in get the "join Reelix" popup instead.
 // The photo lines up with the top, so heads and hair are not cut off. "big" is the larger size used for crew.
-function CastCard({ person, big = false }) {
+function CastCard({ person, gate, big = false }) {
   return (
     <li className={big ? 'w-[180px] flex-none text-center' : 'w-[132px] flex-none'}>
-      <Link to={`/person/${person.id}`} className="group block">
+      <Link
+        to={`/person/${person.id}`}
+        onClick={(e) => {
+          if (!gate('see full details about the cast and crew')) e.preventDefault()
+        }}
+        className="group block"
+      >
         <div
           className={`grid place-items-center overflow-hidden rounded-full border border-line bg-surface-2 font-extrabold text-muted group-hover:border-accent ${
             big ? 'mx-auto h-[160px] w-[160px] text-[42px]' : 'h-28 w-28 text-[30px]'
@@ -140,9 +148,9 @@ function RatingBars({ distribution }) {
 const likeCount = (n) => `${n} ${n === 1 ? 'like' : 'likes'}`
 
 // The Like button under a review. The heart changes at once, and goes back if the server says no.
-function LikeButton({ review, isOwn, signedIn }) {
+// A visitor who isn't signed in gets the sign-up popup instead.
+function LikeButton({ review, isOwn, gate }) {
   const { authApi } = useAuth()
-  const navigate = useNavigate()
   const [state, setState] = useState({ likes: review.likes, liked: review.liked })
   const [busy, setBusy] = useState(false)
 
@@ -157,10 +165,7 @@ function LikeButton({ review, isOwn, signedIn }) {
   }
 
   async function toggle() {
-    if (!signedIn) {
-      navigate('/signin')
-      return
-    }
+    if (!gate('like reviews')) return
     if (busy) return
     const was = state.liked
     setBusy(true)
@@ -204,7 +209,7 @@ function LikeButton({ review, isOwn, signedIn }) {
   )
 }
 
-function ReviewCard({ review, me, onEdit }) {
+function ReviewCard({ review, me, onEdit, gate }) {
   const name = review.display_name || review.username
   const isOwn = me === review.username
   return (
@@ -226,7 +231,7 @@ function ReviewCard({ review, me, onEdit }) {
       </div>
       <p className="m-0 whitespace-pre-line text-base leading-[1.55] text-ink-soft">{review.review}</p>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-        <LikeButton review={review} isOwn={isOwn} signedIn={Boolean(me)} />
+        <LikeButton review={review} isOwn={isOwn} gate={gate} />
         {isOwn ? (
           <button
             type="button"
@@ -240,6 +245,47 @@ function ReviewCard({ review, me, onEdit }) {
         )}
       </div>
     </article>
+  )
+}
+
+// What a visitor who isn't signed in sees instead of the reviews: empty placeholder cards with a button.
+// No real review text is put on the page for them.
+function LockedReviews({ count, gate }) {
+  const cards = Math.min(Math.max(count, 1), 3)
+  return (
+    <div className="relative mt-7">
+      <div aria-hidden="true" className="grid select-none grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5 opacity-40 blur-[2px]">
+        {Array.from({ length: cards }).map((_, i) => (
+          <div key={i} className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-6">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-surface-2" />
+              <div className="flex-1">
+                <div className="h-3.5 w-1/3 rounded bg-surface-2" />
+                <div className="mt-2 h-3 w-1/4 rounded bg-surface-2" />
+              </div>
+            </div>
+            <div className="h-3.5 w-full rounded bg-surface-2" />
+            <div className="h-3.5 w-11/12 rounded bg-surface-2" />
+            <div className="h-3.5 w-2/3 rounded bg-surface-2" />
+          </div>
+        ))}
+      </div>
+      <div className="absolute inset-0 grid place-items-center px-4">
+        <div className="max-w-[420px] rounded-2xl border border-line-strong bg-bg/90 p-6 text-center backdrop-blur-sm">
+          <div className="text-lg font-bold">
+            {count > 0 ? `${count} ${count === 1 ? 'member has' : 'members have'} reviewed this film` : 'Reviews are for members'}
+          </div>
+          <p className="m-0 mt-1.5 text-sm text-ink-soft">Join Reelix, it’s free, to read what others are saying.</p>
+          <button
+            type="button"
+            onClick={() => gate('read reviews from other members')}
+            className="mt-4 h-12 cursor-pointer rounded-full border-0 bg-accent px-7 text-[15px] font-bold text-accent-ink"
+          >
+            Sign up to read reviews
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -265,6 +311,7 @@ export default function Movie() {
   const { user, loading: authLoading, authApi } = useAuth()
   const watchlist = useWatchlist()
   const navigate = useNavigate()
+  const { gate, authDialog } = useAuthGate()
 
   const [logOpen, setLogOpen] = useState(false)
   const [listOpen, setListOpen] = useState(false)
@@ -321,40 +368,24 @@ export default function Movie() {
   const onWatchlist = movie ? watchlist.has(movie.id) : false
   const notReleased = movie ? movie.released === false : false
   const hasHero = Boolean(movie?.backdrop_url)
+  // A visitor who isn't signed in (once we know that for sure)
+  const visitor = !authLoading && !user
 
-  // The crew list. For now it holds the director. Writers, composers and so on can be added here later.
-  const crew = movie?.director_id
-    ? [
-        {
-          id: movie.director_id,
-          name: movie.director,
-          profile_url: movie.director_photo_url,
-          character: 'Director',
-        },
-      ]
-    : []
+  // The crew: director, writers, producers, music, cinematography, editor. Each has a photo and their role(s).
+  const crew = (movie?.crew ?? []).map((c) => ({ ...c, character: c.job }))
 
   function openLog() {
-    if (!user) {
-      navigate('/signin')
-      return
-    }
+    if (!gate('log films and write reviews')) return
     setLogOpen(true)
   }
 
   function openLists() {
-    if (!user) {
-      navigate('/signin')
-      return
-    }
+    if (!gate('add films to your lists')) return
     setListOpen(true)
   }
 
   async function toggleWatchlist() {
-    if (!user) {
-      navigate('/signin')
-      return
-    }
+    if (!gate('save films to your watchlist')) return
     if (watchlistBusy) return
     setWatchlistBusy(true)
     setWatchlistError('')
@@ -369,10 +400,7 @@ export default function Movie() {
 
   // "Interested" in a film that is not out yet. The button and the number change at once, and go back if it fails.
   async function toggleInterest() {
-    if (!user) {
-      navigate('/signin')
-      return
-    }
+    if (!gate('get told when films you’re waiting for are out')) return
     if (interestBusy) return
     const was = interested
     setInterestBusy(true)
@@ -424,7 +452,13 @@ export default function Movie() {
           <InfoItem label="Directed By">
             {movie.director &&
               (movie.director_id ? (
-                <Link to={`/person/${movie.director_id}`} className="hover:text-accent">
+                <Link
+                  to={`/person/${movie.director_id}`}
+                  onClick={(e) => {
+                    if (!gate('see full details about the cast and crew')) e.preventDefault()
+                  }}
+                  className="hover:text-accent"
+                >
                   {movie.director}
                 </Link>
               ) : (
@@ -684,7 +718,7 @@ export default function Movie() {
                 </SectionHeading>
                 <ul className="m-0 mt-7 flex list-none flex-wrap gap-8 p-0">
                   {crew.map((person) => (
-                    <CastCard key={`${person.id}-${person.character}`} person={person} big />
+                    <CastCard key={`${person.id}-${person.job}`} person={person} gate={gate} big />
                   ))}
                 </ul>
               </section>
@@ -697,7 +731,7 @@ export default function Movie() {
                 </SectionHeading>
                 <ul className="m-0 mt-7 flex list-none gap-6 overflow-x-auto p-0 pb-3.5">
                   {movie.cast.map((person) => (
-                    <CastCard key={person.id} person={person} />
+                    <CastCard key={person.id} person={person} gate={gate} />
                   ))}
                 </ul>
               </section>
@@ -708,10 +742,12 @@ export default function Movie() {
                 <SectionHeading label="Reviews" id="reviews-h">
                   Popular reviews
                 </SectionHeading>
-                {community?.reviews.length > 0 ? (
+                {visitor ? (
+                  <LockedReviews count={community?.reviews?.length ?? 0} gate={gate} />
+                ) : community?.reviews.length > 0 ? (
                   <div className="mt-7 grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5">
                     {community.reviews.map((review) => (
-                      <ReviewCard key={review.id} review={review} me={user?.username} onEdit={setEditing} />
+                      <ReviewCard key={review.id} review={review} me={user?.username} onEdit={setEditing} gate={gate} />
                     ))}
                   </div>
                 ) : (
@@ -763,6 +799,9 @@ export default function Movie() {
           <AddToListDialog movie={movie} open={listOpen} onClose={() => setListOpen(false)} />
         </>
       )}
+
+      {/* The "join Reelix" popup, shown to visitors who aren't signed in */}
+      {authDialog}
 
       <footer className="gutter flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-6 text-[13px] text-muted">
         <span>

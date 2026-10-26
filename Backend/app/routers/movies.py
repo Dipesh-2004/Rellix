@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query
 from .. import omdb, tmdb
 from ..mixer import fetch_many, interleave
 from ..schemas.browse import BrowsePage, Genre
-from ..schemas.movie import CastMember, MovieCard, MovieDetail, Provider, WatchOptions
+from ..schemas.movie import CastMember, CrewMember, MovieCard, MovieDetail, Provider, WatchOptions
 
 router = APIRouter(prefix="/movies", tags=["movies"])
 
@@ -34,6 +34,23 @@ SHORT_COUNTRY = {
 
 # The countries we show "where to watch" for.
 WATCH_REGIONS = ("IN", "NP", "US", "GB", "CA", "AU", "DE", "FR", "ES", "JP", "KR", "BR")
+
+# The crew jobs we show, what we call them, and the order they appear in.
+# TMDB's own job names are on the left.
+CREW_JOBS = {
+    "Director": "Director",
+    "Screenplay": "Writer",
+    "Writer": "Writer",
+    "Story": "Story",
+    "Novel": "Novel",
+    "Producer": "Producer",
+    "Original Music Composer": "Music",
+    "Director of Photography": "Cinematography",
+    "Editor": "Editor",
+}
+CREW_ORDER = ["Director", "Writer", "Story", "Novel", "Producer", "Music", "Cinematography", "Editor"]
+# Most people to show for each role, so a long list of producers does not fill the row.
+CREW_LIMIT = {"Director": 2, "Writer": 2, "Story": 1, "Novel": 1, "Producer": 2, "Music": 1, "Cinematography": 1, "Editor": 1}
 
 
 def _year(date_text: str | None) -> int | None:
@@ -89,6 +106,43 @@ def _trailer_key(m: dict) -> str | None:
         ),
     )
     return best["key"]
+
+
+def _crew(credits: dict) -> list[CrewMember]:
+    """The key people behind the film: director, writers, producers, music, cinematography, editor.
+    Someone with two jobs appears once, with both roles."""
+    taken: dict[str, int] = {}  # how many people we already took for each role
+    people: dict[int, dict] = {}  # person id -> their details and roles
+
+    for c in credits.get("crew", []):
+        role = CREW_JOBS.get(c.get("job"))
+        if not role or not c.get("id") or not c.get("name"):
+            continue
+        person = people.get(c["id"])
+        if person and role in person["roles"]:
+            continue
+        # Skip the role if we already have enough people for it (unless this person is already listed for another role).
+        if not person and taken.get(role, 0) >= CREW_LIMIT[role]:
+            continue
+        if person is None:
+            person = people[c["id"]] = {"c": c, "roles": set()}
+        if role not in person["roles"]:
+            person["roles"].add(role)
+            taken[role] = taken.get(role, 0) + 1
+
+    def rank(role: str) -> int:
+        return CREW_ORDER.index(role)
+
+    ordered = sorted(people.values(), key=lambda p: min(rank(r) for r in p["roles"]))
+    return [
+        CrewMember(
+            id=p["c"]["id"],
+            name=p["c"]["name"],
+            job=", ".join(sorted(p["roles"], key=rank)),
+            profile_url=tmdb.image(p["c"].get("profile_path"), "h632"),
+        )
+        for p in ordered
+    ][:10]
 
 
 def _watch(m: dict) -> dict[str, WatchOptions]:
@@ -318,6 +372,7 @@ def detail(movie_id: int):
         director=director["name"] if director else None,
         director_id=director["id"] if director else None,
         director_photo_url=tmdb.image(director.get("profile_path"), "h632") if director else None,
+        crew=_crew(credits),
         cast=cast,
         watch=_watch(m) if released else {},
     )
