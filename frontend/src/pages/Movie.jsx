@@ -409,22 +409,23 @@ export default function Movie() {
 
       {movie && (
         <>
-          {/* The big picture across the top, with the play button for the trailer */}
+          {/* The big picture across the top, with the play button for the trailer.
+              Kept short, so the poster, title and buttons all fit on one screen. */}
           {hasHero && (
-            <div className="relative h-[clamp(240px,42vw,520px)] w-full overflow-hidden bg-surface-2">
-              <img src={movie.backdrop_url} alt="" aria-hidden="true" className="h-full w-full object-cover" />
+            <div className="relative h-[clamp(220px,24vw,340px)] w-full overflow-hidden bg-surface-2">
+              <img src={movie.backdrop_url} alt="" aria-hidden="true" className="h-full w-full object-cover object-top" />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-[linear-gradient(0deg,#0B0A09_0%,rgba(11,10,9,0.35)_30%,rgba(11,10,9,0)_60%)]"
+                className="absolute inset-0 bg-[linear-gradient(0deg,#0B0A09_0%,rgba(11,10,9,0.45)_35%,rgba(11,10,9,0)_70%)]"
               />
               {movie.trailer_key && (
                 <button
                   type="button"
                   onClick={() => setTrailerOpen(true)}
                   aria-label={`Play ${movie.title} trailer`}
-                  className="absolute left-1/2 top-1/2 grid h-[76px] w-[76px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border-0 bg-black/55 text-white backdrop-blur-sm transition hover:scale-105 hover:bg-black/70"
+                  className="absolute left-1/2 top-1/2 grid h-[68px] w-[68px] -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border-0 bg-black/55 text-white backdrop-blur-sm transition hover:scale-105 hover:bg-black/70"
                 >
-                  <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
+                  <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z" />
                   </svg>
                 </button>
@@ -435,7 +436,7 @@ export default function Movie() {
           <div className={`gutter flex flex-wrap items-start gap-x-12 gap-y-8 pb-[72px] ${hasHero ? '' : 'pt-10'}`}>
             <div
               className={`relative z-10 aspect-[2/3] w-[260px] max-w-full flex-none overflow-hidden rounded-[18px] border border-line-strong bg-surface-2 shadow-[0_24px_60px_rgba(0,0,0,0.5)] ${
-                hasHero ? '-mt-[110px]' : ''
+                hasHero ? '-mt-[100px]' : ''
               }`}
             >
               {movie.poster_url && (
@@ -448,7 +449,7 @@ export default function Movie() {
               )}
             </div>
 
-            <div className={`min-w-0 max-w-[640px] flex-1 basis-[440px] ${hasHero ? 'pt-6' : ''}`}>
+            <div className={`min-w-0 max-w-[640px] flex-1 basis-[440px] ${hasHero ? 'pt-4' : ''}`}>
               {notReleased && (
                 <div className="mb-4 inline-flex items-center rounded-full border border-accent px-4 py-1.5 text-sm font-bold text-accent">
                   {comingText(movie.release_date)}
@@ -603,7 +604,7 @@ export default function Movie() {
             <aside
               aria-label="Ratings"
               className={`min-w-0 max-w-[360px] flex-1 basis-[300px] rounded-[20px] border border-line bg-surface/90 p-6 ${
-                hasHero ? 'mt-6' : ''
+                hasHero ? 'mt-4' : ''
               }`}
             >
               <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">Ratings</div>
