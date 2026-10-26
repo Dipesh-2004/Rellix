@@ -9,6 +9,7 @@ from .routers import avatars
 from .routers import admin
 from .routers import interests
 from .routers import people
+from .routers import notifications
 
 from .config import get_settings
 from .db import get_db
@@ -61,7 +62,7 @@ app.include_router(avatars.router)
 app.include_router(admin.router)
 app.include_router(interests.router)
 app.include_router(people.router)
-
+app.include_router(notifications.router)
 
 
 @app.get("/health")

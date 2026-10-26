@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.jsx'
 import { avatarSrc } from '../../lib/avatar.js'
+import NotificationBell from './NotificationBell.jsx'
 
 const NAV = [
   ['Movies', '/movies'],
@@ -130,7 +131,10 @@ export default function SiteHeader({ transparent = false }) {
         {loading ? (
           <div aria-hidden="true" className="h-11 w-24" />
         ) : user ? (
-          <AccountMenu />
+          <>
+            <NotificationBell />
+            <AccountMenu />
+          </>
         ) : (
           <Link to="/signin" className="inline-flex h-[54px] items-center rounded-full bg-accent px-7 text-[17px] font-bold text-accent-ink">
             Sign in
