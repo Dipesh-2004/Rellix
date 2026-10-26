@@ -661,7 +661,7 @@ export default function Movie() {
           </div>
 
           <main className="gutter flex flex-col gap-[72px] pb-20">
-            {!notReleased && movie.watch && <WhereToWatch key={movie.id} watch={movie.watch} />}
+            {!notReleased && movie.watch && <WhereToWatch key={movie.id} watch={movie.watch} title={movie.title} />}
 
             {crew.length > 0 && (
               <section aria-labelledby="crew-h">

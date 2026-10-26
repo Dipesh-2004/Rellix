@@ -15,6 +15,26 @@ const REGIONS = {
   BR: 'Brazil',
 }
 
+// Platforms whose own search page we can open with the film's title filled in.
+// Anything not listed here opens a web search for "<title> <platform>" instead.
+const SEARCH_URLS = [
+  [/^netflix/i, (q) => `https://www.netflix.com/search?q=${q}`],
+  [/^amazon prime video|^prime video/i, (q) => `https://www.primevideo.com/search?phrase=${q}`],
+  [/^youtube/i, (q) => `https://www.youtube.com/results?search_query=${q}%20full%20movie`],
+  [/^apple tv/i, (q) => `https://tv.apple.com/search?term=${q}`],
+  [/^google play/i, (q) => `https://play.google.com/store/search?q=${q}&c=movies`],
+  [/^hulu/i, (q) => `https://www.hulu.com/search?q=${q}`],
+]
+
+// Where clicking a platform should go.
+function platformUrl(name, title, fallback) {
+  if (!title) return fallback || undefined
+  const q = encodeURIComponent(title)
+  const known = SEARCH_URLS.find(([pattern]) => pattern.test(name))
+  if (known) return known[1](q)
+  return `https://www.google.com/search?q=${encodeURIComponent(`${title} ${name} watch`)}`
+}
+
 function savedRegion() {
   try {
     return localStorage.getItem('reelix_region')
@@ -53,7 +73,7 @@ function uniqueServices(items) {
   return out
 }
 
-function Group({ label, items, link }) {
+function Group({ label, items, title, fallback }) {
   const services = uniqueServices(items)
   if (services.length === 0) return null
   return (
@@ -63,9 +83,10 @@ function Group({ label, items, link }) {
         {services.map((p) => (
           <li key={p.id}>
             <a
-              href={link || undefined}
+              href={platformUrl(p.name, title, fallback)}
               target="_blank"
               rel="noopener noreferrer"
+              title={`Find ${title || 'this film'} on ${p.name}`}
               className="flex items-center gap-3 rounded-2xl border border-line bg-surface py-2 pl-2 pr-5 transition hover:border-accent"
             >
               <span className="grid h-11 w-11 flex-none place-items-center overflow-hidden rounded-xl bg-surface-2">
@@ -84,7 +105,7 @@ function Group({ label, items, link }) {
   )
 }
 
-export default function WhereToWatch({ watch }) {
+export default function WhereToWatch({ watch, title }) {
   const regions = Object.keys(watch || {})
   const [region, setRegion] = useState(() => startRegion(watch || {}))
 
@@ -130,9 +151,9 @@ export default function WhereToWatch({ watch }) {
 
       {here ? (
         <div className="mt-6 flex flex-wrap gap-x-12 gap-y-6">
-          <Group label="Stream" items={here.stream} link={here.link} />
-          <Group label="Rent" items={here.rent} link={here.link} />
-          <Group label="Buy" items={here.buy} link={here.link} />
+          <Group label="Stream" items={here.stream} title={title} fallback={here.link} />
+          <Group label="Rent" items={here.rent} title={title} fallback={here.link} />
+          <Group label="Buy" items={here.buy} title={title} fallback={here.link} />
         </div>
       ) : (
         <p className="mt-6 text-base text-ink-soft">Not listed for {REGIONS[region]} right now. Try another country.</p>
