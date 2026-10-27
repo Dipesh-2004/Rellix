@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
+import SiteFooter from '../components/layout/SiteFooter.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
 import ReportButton from '../components/ui/ReportButton.jsx'
 import ZoomImage from '../components/ui/ZoomImage.jsx'
@@ -803,20 +804,7 @@ export default function Movie() {
       {/* The "join Reelix" popup, shown to visitors who aren't signed in */}
       {authDialog}
 
-      <footer className="gutter flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-6 text-[13px] text-muted">
-        <span>
-          This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data by{' '}
-          <a href="https://www.justwatch.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-accent">
-            JustWatch
-          </a>
-          .
-        </span>
-        <span className="flex gap-5">
-          <Link to="/privacy" className="hover:text-accent">Privacy</Link>
-          <Link to="/terms" className="hover:text-accent">Terms</Link>
-          <Link to="/contact" className="hover:text-accent">Contact</Link>
-        </span>
-      </footer>
+      <SiteFooter />
     </>
   )
 }
