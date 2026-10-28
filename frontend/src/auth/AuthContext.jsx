@@ -17,12 +17,9 @@ function writeRefresh(value) {
     if (value) localStorage.setItem(REFRESH_KEY, value)
     else localStorage.removeItem(REFRESH_KEY)
   } catch {
-    // Storage can be blocked (private window). The member just has to sign in again next visit.
   }
 }
 
-// Restoring a session uses up the saved refresh token, and each one works only once. React's
-// development mode runs effects twice, so we share ONE request between both runs.
 let restoring = null
 function restoreSession() {
   const stored = readRefresh()
@@ -38,9 +35,8 @@ export function AuthProvider({ children }) {
   const [accessToken, setAccessToken] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  // The newest access token, readable from inside functions without making them change.
+  
   const tokenRef = useRef(null)
-  // The refresh that is running right now, if any. Everyone who needs one waits for this same one.
   const refreshing = useRef(null)
 
   const applySession = useCallback((data) => {
@@ -57,7 +53,6 @@ export function AuthProvider({ children }) {
     writeRefresh(null)
   }, [])
 
-  // When the site opens, quietly sign the member back in if they were signed in before.
   useEffect(() => {
     let active = true
     restoring ??= restoreSession()
