@@ -1,10 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-// The page frame for Sign in, Sign up and Reset password: the form on the left,
-// a photo on the right.
-//   glow  a soft colour behind the photo. It shows if the photo can't load.
-//   photo the picture on the right. Put your own file in the "public" folder to change it.
 export default function AuthLayout({ glow, photo = '/hero.jpg', children }) {
   const [photoFailed, setPhotoFailed] = useState(false)
 

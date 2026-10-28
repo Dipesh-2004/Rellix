@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react'
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
-// Load Google's sign-in script once, however many times the button appears.
 let scriptPromise = null
 function loadGoogle() {
   if (window.google?.accounts?.id) return Promise.resolve(window.google)
@@ -21,8 +20,6 @@ function loadGoogle() {
   return scriptPromise
 }
 
-// Google draws the button itself. When the person finishes, Google hands us a token,
-// and we send it to our backend, which checks it really came from Google.
 export default function GoogleButton({ onCredential, onError }) {
   const box = useRef(null)
   const handlers = useRef({ onCredential, onError })
@@ -58,7 +55,7 @@ export default function GoogleButton({ onCredential, onError }) {
     }
   }, [])
 
-  // No Client ID set up yet, so no button is shown.
+ 
   if (!CLIENT_ID) return null
 
   return <div ref={box} className="flex min-h-[44px] w-full justify-center" />

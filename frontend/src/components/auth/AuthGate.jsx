@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext.jsx'
 import { LogoMark } from '../layout/Logo.jsx'
 
-// The popup shown to a visitor who isn't signed in and tried to do something that needs an account.
+
 export function AuthPromptDialog({ open, reason, onClose }) {
   const dialog = useRef(null)
 
@@ -18,7 +18,6 @@ export function AuthPromptDialog({ open, reason, onClose }) {
     <dialog
       ref={dialog}
       onClose={onClose}
-      // A click on the dark area around the card closes it. Clicks on the card itself do not.
       onClick={(e) => e.target === e.currentTarget && onClose()}
       aria-label="Sign in to continue"
       className="m-auto max-h-none max-w-none border-0 bg-transparent p-0 backdrop:bg-black/75 backdrop:backdrop-blur-sm"
@@ -61,13 +60,6 @@ export function AuthPromptDialog({ open, reason, onClose }) {
     </dialog>
   )
 }
-
-// Use on any page. Call gate("what they tried to do") before an action that needs an account.
-// It returns true when the person is signed in, so you can carry on. Otherwise it opens the popup and returns false.
-//
-//   const { gate, authDialog } = useAuthGate()
-//   if (!gate('save films to your watchlist')) return
-//   ...and put {authDialog} somewhere in the page.
 export function useAuthGate() {
   const { user, loading } = useAuth()
   const [reason, setReason] = useState(null)
