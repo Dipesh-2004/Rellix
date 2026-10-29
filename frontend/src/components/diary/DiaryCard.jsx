@@ -2,7 +2,7 @@ import StarRating from '../ui/StarRating.jsx'
 import { useApi } from '../../lib/useApi.js'
 
 export default function DiaryCard({ entry }) {
-  // entry.tmdbId is the film's number on TMDB. Without it (or if loading fails) the gradient stays.
+  
   const { data: movie } = useApi(entry.tmdbId ? `/movies/${entry.tmdbId}` : null)
 
   return (

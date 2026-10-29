@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../auth/AuthContext.jsx'
 
-// Pick 0.5 to 5 stars. Each star has two invisible buttons: left half and right half.
+
 function HalfStarPicker({ value, onChange }) {
   return (
     <div className="flex items-center gap-1" role="group" aria-label="Your rating">
