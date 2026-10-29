@@ -35,7 +35,6 @@ export default function SiteFooter() {
 
       <div className="mt-12 flex flex-wrap justify-between gap-x-6 gap-y-2 border-t border-line pt-6 text-[13px] text-muted">
         <span>© {new Date().getFullYear()} Reelix. All rights reserved.</span>
-        <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
       </div>
     </footer>
   )

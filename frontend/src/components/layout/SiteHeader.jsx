@@ -100,6 +100,66 @@ function AccountMenu() {
   )
 }
 
+// The ☰ button and the list of main links that opens under the bar. Only used on phones and small screens.
+function MobileNav() {
+  const [open, setOpen] = useState(false)
+  const box = useRef(null)
+  const { pathname } = useLocation()
+
+  // Close it when you go to another page, press Esc, or click outside it.
+  useEffect(() => setOpen(false), [pathname])
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e) => box.current && !box.current.contains(e.target) && setOpen(false)
+    const onKey = (e) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={box} className="md:hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label={open ? 'Close menu' : 'Open menu'}
+        aria-expanded={open}
+        aria-controls="mobile-nav"
+        className="grid h-11 w-11 cursor-pointer place-items-center border-0 bg-transparent p-0 text-ink hover:text-accent"
+      >
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+        </svg>
+      </button>
+
+      {open && (
+        <nav
+          id="mobile-nav"
+          aria-label="Main"
+          className="absolute inset-x-0 top-full z-40 border-b border-line bg-bg px-[var(--gutter,1.25rem)] pb-4 pt-2 shadow-[0_24px_40px_rgba(0,0,0,0.5)]"
+        >
+          {NAV.map(([label, to]) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `block border-b border-line py-4 text-lg font-semibold last:border-b-0 ${
+                  isActive ? 'text-accent' : 'text-ink hover:text-accent'
+                }`
+              }
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
+    </div>
+  )
+}
+
 // "transparent" keeps the page's own background, with no line under the bar.
 // "overlay" floats the bar on top of a big picture (the film page), with a soft dark fade so the links stay readable.
 export default function SiteHeader({ transparent = false, overlay = false }) {
@@ -110,10 +170,11 @@ export default function SiteHeader({ transparent = false, overlay = false }) {
     : `relative z-20 ${transparent ? '' : 'border-b border-line bg-bg'}`
 
   return (
-    <header className={`gutter flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-5 ${look}`}>
+    <header className={`gutter flex items-center justify-between gap-x-4 py-4 md:flex-wrap md:gap-x-8 md:gap-y-3 md:py-5 ${look}`}>
       <Logo />
 
-      <nav aria-label="Main" className="flex flex-wrap gap-x-9 gap-y-2 text-[15px] font-medium">
+      {/* The main links sit in the middle on a laptop. On a phone they move into the ☰ menu. */}
+      <nav aria-label="Main" className="hidden flex-wrap gap-x-9 gap-y-2 text-[15px] font-medium md:flex">
         {NAV.map(([label, to]) => (
           <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'text-accent' : 'hover:text-accent')}>
             {label}
@@ -121,7 +182,7 @@ export default function SiteHeader({ transparent = false, overlay = false }) {
         ))}
       </nav>
 
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-1 sm:gap-3 md:gap-5">
         <Link to="/search" aria-label="Search" className="grid h-11 w-11 place-items-center hover:text-accent">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <circle cx="11" cy="11" r="7" />
@@ -137,10 +198,15 @@ export default function SiteHeader({ transparent = false, overlay = false }) {
             <AccountMenu />
           </>
         ) : (
-          <Link to="/signin" className="inline-flex h-[54px] items-center rounded-full bg-accent px-7 text-[17px] font-bold text-accent-ink">
+          <Link
+            to="/signin"
+            className="inline-flex h-11 items-center rounded-full bg-accent px-5 text-[15px] font-bold text-accent-ink md:h-[54px] md:px-7 md:text-[17px]"
+          >
             Sign in
           </Link>
         )}
+
+        <MobileNav />
       </div>
     </header>
   )
