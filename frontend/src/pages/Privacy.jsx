@@ -2,7 +2,7 @@ import LegalPage, { LegalHeading } from '../components/layout/LegalPage.jsx'
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy" updated="23 October 2026">
+    <LegalPage title="Privacy" updated="30 October 2026">
       <p className="m-0">
         Reelix is a place to log the films you watch. This page explains what we keep about you and why, in plain
         words.
@@ -12,7 +12,8 @@ export default function Privacy() {
       <ul className="m-0 list-disc pl-6">
         <li>Your account: username, email address, and a scrambled (hashed) version of your password. We never store your real password.</li>
         <li>If you use “Continue with Google”: your Google name, email address, and profile picture, as Google shares them with us. We never see your Google password.</li>
-        <li>What you add: diary entries, ratings, reviews, watchlist, lists, and the members you follow.</li>
+        <li>What you add: diary entries, ratings, reviews, watchlist, lists, the films you are “Interested” in, and the members you follow.</li>
+        <li>Notifications we send you inside Reelix, for example when a film you were waiting for is released.</li>
         <li>Profile details you choose to add: display name, bio, and picture.</li>
         <li>Reports you send about reviews, so a moderator can look at them.</li>
       </ul>
@@ -22,6 +23,7 @@ export default function Privacy() {
         <li>A <strong className="text-ink">public</strong> profile shows your stats, recent films, and reviews to everyone.</li>
         <li>A <strong className="text-ink">private</strong> profile hides your stats, diary, and reviews from other members. Your ratings still count in the film’s total average, as plain numbers that cannot be traced to you.</li>
         <li>A <strong className="text-ink">private</strong> list can only be seen by you.</li>
+        <li>Reviews are only shown to members who are signed in.</li>
         <li>Your email address is never shown to other members.</li>
         <li>The small Reelix team that runs the site can see member email addresses, sign-up dates, and activity counts. They can read the reviews of public profiles, and can hide a review or suspend an account that breaks the rules. They cannot read the diary or reviews of a private profile.</li>
       </ul>
@@ -29,14 +31,27 @@ export default function Privacy() {
       <LegalHeading>Browser storage</LegalHeading>
       <p className="m-0">
         To keep you signed in, Reelix saves a sign-in token in your browser’s storage. It is needed for the site to
-        work. We don’t use advertising or tracking cookies.
+        work. We also remember the country you pick under “Where to watch”, only in your browser, so you don’t have
+        to pick it again. We don’t use advertising or tracking cookies.
       </p>
 
-      <LegalHeading>Film information</LegalHeading>
+      <LegalHeading>Film information and credits</LegalHeading>
       <p className="m-0">
-        Film details and posters come from TMDB. Our server asks TMDB for them, so your browser does not talk to TMDB
-        and TMDB does not receive your account details. This product uses the TMDB API but is not endorsed or
-        certified by TMDB.
+        Film details, cast and crew, trailers and streaming availability come from TMDB. Our server asks TMDB for
+        them, so TMDB does not receive your account details. Posters and photos load from TMDB’s image servers, which
+        means your browser contacts those servers the way it does for any picture on a web page.
+      </p>
+      <ul className="m-0 list-disc pl-6">
+        <li>This product uses the TMDB API but is not endorsed or certified by TMDB.</li>
+        <li>Streaming availability data is provided by JustWatch.</li>
+        <li>IMDb ratings are supplied through the OMDb API. IMDb is a trademark of its owner, and Reelix is not affiliated with it.</li>
+      </ul>
+
+      <LegalHeading>Trailers and links</LegalHeading>
+      <p className="m-0">
+        When you press Play on a trailer, the video is loaded from YouTube. YouTube then receives your connection
+        details, as it does on any site that shows its videos. The player is not loaded until you press Play. Links to
+        streaming services, IMDb and YouTube take you to other websites, which have their own privacy rules.
       </p>
 
       <LegalHeading>Your choices</LegalHeading>
