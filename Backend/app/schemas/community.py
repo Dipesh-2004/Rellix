@@ -15,6 +15,7 @@ class ReviewOut(BaseModel):
     created_at: datetime
     likes: int
     liked: bool  # did the person looking at the page already like it?
+    comments: int = 0  # how many replies this review has
 
 
 class CommunityOut(BaseModel):
