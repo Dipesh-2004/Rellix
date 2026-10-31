@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import get_current_user
 from ..models import DiaryEntry, ReviewLike, User
+from ..notify import notify
 
 router = APIRouter(prefix="/reviews", tags=["likes"])
 
@@ -42,10 +43,18 @@ def like_review(
     if entry.user_id == user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't like your own review.")
 
-    # Liking twice is fine: it just stays liked.
+    # Liking twice is fine: it just stays liked. Only a new like tells the author.
     if db.get(ReviewLike, (user.id, entry_id)) is None:
-        db.add(ReviewLike(user_id=user.id, entry_id=entry_id))
         try:
+            db.add(ReviewLike(user_id=user.id, entry_id=entry_id))
+            notify(
+                db,
+                entry.user_id,
+                "like",
+                f"{user.display_name or user.username} liked your review",
+                f"/movie/{entry.tmdb_id}",
+                entry.tmdb_id,
+            )
             db.commit()
         except IntegrityError:
             db.rollback()  # two clicks at the same moment; the other one won

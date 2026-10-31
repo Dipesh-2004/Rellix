@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import get_current_user
 from ..models import Follow, User
+from ..notify import notify
 from ..schemas.profile import FollowOut
 
 router = APIRouter(prefix="/users/{username}/follow", tags=["follows"])
@@ -29,8 +30,16 @@ def result(db: Session, target: User, me: User) -> FollowOut:
 @router.put("", response_model=FollowOut)
 def follow(username: str, me: User = Depends(get_current_user), db: Session = Depends(get_db)):
     target = find_target(db, username, me)
+    # Only a new follow tells the member. Pressing Follow again changes nothing.
     if db.get(Follow, (me.id, target.id)) is None:
         db.add(Follow(follower_id=me.id, followed_id=target.id))
+        notify(
+            db,
+            target.id,
+            "follow",
+            f"{me.display_name or me.username} started following you",
+            f"/u/{me.username}",
+        )
         db.commit()
     return result(db, target, me)
 

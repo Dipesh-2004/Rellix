@@ -32,24 +32,28 @@ def community(
         total += n
         weighted += rating * n
 
-    # Reviews: only from members whose profile is public, and not hidden by a moderator.
+    # Reviews are for signed-in members only. A visitor gets an empty list, so no review text
+    # leaves the server for them, even if they ask the address directly.
+    # Only reviews from members whose profile is public, and not hidden by a moderator.
     # Most liked first, then newest.
-    like_count = func.count(ReviewLike.user_id).label("likes")
-    rows = db.execute(
-        select(DiaryEntry, User, like_count)
-        .join(User, User.id == DiaryEntry.user_id)
-        .outerjoin(ReviewLike, ReviewLike.entry_id == DiaryEntry.id)
-        .where(
-            DiaryEntry.tmdb_id == tmdb_id,
-            User.status == "active",
-            User.is_private.is_(False),
-            DiaryEntry.review.is_not(None),
-            DiaryEntry.review_hidden.is_(False),
-        )
-        .group_by(DiaryEntry.id, User.id)
-        .order_by(like_count.desc(), DiaryEntry.created_at.desc())
-        .limit(6)
-    ).all()
+    rows = []
+    if viewer is not None:
+        like_count = func.count(ReviewLike.user_id).label("likes")
+        rows = db.execute(
+            select(DiaryEntry, User, like_count)
+            .join(User, User.id == DiaryEntry.user_id)
+            .outerjoin(ReviewLike, ReviewLike.entry_id == DiaryEntry.id)
+            .where(
+                DiaryEntry.tmdb_id == tmdb_id,
+                User.status == "active",
+                User.is_private.is_(False),
+                DiaryEntry.review.is_not(None),
+                DiaryEntry.review_hidden.is_(False),
+            )
+            .group_by(DiaryEntry.id, User.id)
+            .order_by(like_count.desc(), DiaryEntry.created_at.desc())
+            .limit(6)
+        ).all()
 
     # Which of these reviews did the viewer already like?
     liked_ids: set = set()
