@@ -1,9 +1,143 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 
 const field = 'mt-2 w-full rounded-xl border border-line-strong bg-surface-2 px-4 text-ink placeholder:text-muted'
+
+// "5 min ago", "3 hours ago", "2 days ago".
+function timeAgo(iso) {
+  const secs = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
+  if (secs < 60) return 'just now'
+  const mins = Math.floor(secs / 60)
+  if (mins < 60) return `${mins} min ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`
+  const days = Math.floor(hours / 24)
+  return `${days} ${days === 1 ? 'day' : 'days'} ago`
+}
+
+// This browser's own refresh token. The server uses it only to tell which entry is "this device".
+function myRefreshToken() {
+  try {
+    return localStorage.getItem('reelix_refresh')
+  } catch {
+    return null
+  }
+}
+
+// Every device you are signed in on, with a button to sign any of them out.
+function SessionsPanel() {
+  const { authApi } = useAuth()
+  const [sessions, setSessions] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const data = await authApi('/auth/sessions', { method: 'POST', body: { refresh_token: myRefreshToken() } })
+      setSessions(data)
+      setError('')
+    } catch (err) {
+      setError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message)
+    }
+  }, [authApi])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  async function endOne(id) {
+    if (busy) return
+    setBusy(true)
+    try {
+      await authApi(`/auth/sessions/${id}/revoke`, { method: 'POST' })
+      await load()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function endOthers() {
+    if (busy) return
+    setBusy(true)
+    try {
+      await authApi('/auth/sessions/revoke-others', { method: 'POST', body: { refresh_token: myRefreshToken() } })
+      await load()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const others = (sessions ?? []).filter((s) => !s.current)
+
+  return (
+    <section aria-labelledby="sessions-h" className="mt-14">
+      <h2 id="sessions-h" className="m-0 text-lg font-bold">
+        Where you’re signed in
+      </h2>
+      <p className="m-0 mt-2 text-sm leading-relaxed text-ink-soft">
+        If you see a device you don’t know, sign it out and change your password.
+      </p>
+
+      {error && (
+        <p role="alert" className="mt-4 text-sm text-danger">
+          {error}
+        </p>
+      )}
+
+      {!sessions && !error && <p className="mt-5 text-sm text-muted">Loading…</p>}
+
+      {sessions && (
+        <ul className="m-0 mt-5 flex list-none flex-col gap-3 p-0">
+          {sessions.map((s) => (
+            <li
+              key={s.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-5 py-4"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[15px] font-semibold">{s.device}</span>
+                  {s.current && (
+                    <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-ink">
+                      This device
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5 text-sm text-muted">Active {timeAgo(s.last_active)}</div>
+              </div>
+              {!s.current && (
+                <button
+                  type="button"
+                  onClick={() => endOne(s.id)}
+                  disabled={busy}
+                  className="h-10 cursor-pointer rounded-full border border-line-strong bg-transparent px-5 text-sm font-semibold text-ink-soft hover:text-accent disabled:opacity-60"
+                >
+                  Sign out
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {others.length > 0 && (
+        <button
+          type="button"
+          onClick={endOthers}
+          disabled={busy}
+          className="mt-5 h-12 cursor-pointer rounded-full border border-line-strong bg-transparent px-6 font-semibold text-ink hover:text-accent disabled:opacity-60"
+        >
+          Sign out everywhere else
+        </button>
+      )}
+    </section>
+  )
+}
 
 // The "are you sure?" popup. The member must type their own username before the button works.
 function DeleteAccountDialog({ open, onClose, username }) {
@@ -209,6 +343,8 @@ function SettingsForm() {
           </Link>
         </div>
       </form>
+
+      <SessionsPanel />
 
       <section aria-labelledby="danger-h" className="mt-14 rounded-[20px] border border-danger/50 p-6">
         <h2 id="danger-h" className="m-0 text-lg font-bold">
