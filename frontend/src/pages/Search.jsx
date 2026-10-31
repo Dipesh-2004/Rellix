@@ -1,9 +1,22 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { useAuthGate } from '../components/auth/AuthGate.jsx'
+import SiteFooter from '../components/layout/SiteFooter.jsx'
 import SiteHeader from '../components/layout/SiteHeader.jsx'
 import BookmarkButton from '../components/ui/BookmarkButton.jsx'
 import StarRating from '../components/ui/StarRating.jsx'
 import { useApi } from '../lib/useApi.js'
+
+const ROLE = {
+  Acting: 'Actor',
+  Directing: 'Director',
+  Writing: 'Writer',
+  Production: 'Producer',
+  Sound: 'Composer',
+  Camera: 'Cinematographer',
+  Editing: 'Editor',
+}
+const roleOf = (dept) => ROLE[dept] || dept
 
 function Tab({ to, active, children }) {
   return (
@@ -55,11 +68,12 @@ function MovieRow({ movie }) {
   )
 }
 
-function PersonRow({ person }) {
+function PersonRow({ person, onOpen }) {
   return (
     <li className="flex items-center gap-6 border-t border-line py-5">
       <Link
         to={`/person/${person.id}`}
+        onClick={onOpen}
         aria-label={person.name}
         className="block h-[72px] w-[72px] flex-none overflow-hidden rounded-full border border-line bg-surface-2"
       >
@@ -69,13 +83,42 @@ function PersonRow({ person }) {
       </Link>
       <div className="min-w-0 flex-1">
         <h3 className="m-0 text-xl font-bold tracking-[-0.01em]">
-          <Link to={`/person/${person.id}`} className="hover:text-accent">
+          <Link to={`/person/${person.id}`} onClick={onOpen} className="hover:text-accent">
             {person.name}
           </Link>
         </h3>
-        {person.known_for && <div className="mt-1 text-[15px] text-ink-soft">{person.known_for}</div>}
+        {person.known_for && <div className="mt-1 text-[15px] text-ink-soft">{roleOf(person.known_for)}</div>}
       </div>
     </li>
+  )
+}
+
+// A short row of the best matching people, shown above the films.
+function PeopleStrip({ people, seeAll, onOpen }) {
+  return (
+    <section aria-label="People" className="mt-8">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="m-0 text-xl font-bold tracking-[-0.01em]">People</h2>
+        <Link to={seeAll} className="text-[15px] font-semibold text-accent hover:underline">
+          See all people
+        </Link>
+      </div>
+      <ul className="m-0 mt-4 flex list-none gap-5 overflow-x-auto p-0 pb-2">
+        {people.map((p) => (
+          <li key={p.id} className="w-[104px] flex-none text-center">
+            <Link to={`/person/${p.id}`} onClick={onOpen} className="group block">
+              <span className="mx-auto block h-[88px] w-[88px] overflow-hidden rounded-full border border-line bg-surface-2 group-hover:border-accent">
+                {p.profile_url && (
+                  <img src={p.profile_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                )}
+              </span>
+              <span className="mt-2 block text-[14px] font-semibold leading-tight group-hover:text-accent">{p.name}</span>
+              {p.known_for && <span className="mt-0.5 block text-[12px] text-muted">{roleOf(p.known_for)}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -83,6 +126,7 @@ export default function Search() {
   const [params, setParams] = useSearchParams()
   const q = (params.get('q') ?? '').trim()
   const type = params.get('type') === 'people' ? 'people' : 'movies'
+  const { gate, authDialog } = useAuthGate()
 
   const [text, setText] = useState(q)
   useEffect(() => setText(q), [q])
@@ -100,8 +144,14 @@ export default function Search() {
     if (next) setParams({ q: next, type })
   }
 
+  // Opening a person's page needs an account. Signed out, the popup opens instead.
+  const openPerson = (e) => {
+    if (!gate('see their films and profile')) e.preventDefault()
+  }
+
   const tabLink = (t) => `/search?q=${encodeURIComponent(q)}&type=${t}`
   const rows = type === 'people' ? data?.people : data?.movies
+  const strip = type === 'movies' && !loading ? data?.people : null
 
   return (
     <>
@@ -156,10 +206,16 @@ export default function Search() {
               </Tab>
             </nav>
 
+            {strip?.length > 0 && <PeopleStrip people={strip} seeAll={tabLink('people')} onOpen={openPerson} />}
+
             <ul className="m-0 mt-8 list-none p-0" aria-busy={loading}>
               {loading && Array.from({ length: 5 }, (_, i) => <RowSkeleton key={i} />)}
               {rows?.map((item) =>
-                type === 'people' ? <PersonRow key={item.id} person={item} /> : <MovieRow key={item.id} movie={item} />,
+                type === 'people' ? (
+                  <PersonRow key={item.id} person={item} onOpen={openPerson} />
+                ) : (
+                  <MovieRow key={item.id} movie={item} />
+                ),
               )}
             </ul>
 
@@ -170,21 +226,17 @@ export default function Search() {
             )}
             {!loading && !error && rows?.length === 0 && (
               <p className="mt-6 text-lg text-ink-soft">
-                Nothing found for “{q}”. Check the spelling or try another search.
+                {strip?.length > 0
+                  ? `No films found for “${q}”, but there are people above.`
+                  : `Nothing found for “${q}”. Check the spelling or try another search.`}
               </p>
             )}
           </>
         )}
       </main>
 
-      <footer className="gutter flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line py-6 text-[13px] text-muted">
-        <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
-        <span className="flex gap-5">
-          <Link to="/privacy" className="hover:text-accent">Privacy</Link>
-          <Link to="/terms" className="hover:text-accent">Terms</Link>
-          <Link to="/contact" className="hover:text-accent">Contact</Link>
-        </span>
-      </footer>
+      <SiteFooter />
+      {authDialog}
     </>
   )
 }
