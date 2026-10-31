@@ -1,7 +1,9 @@
 import re
 import secrets
+import uuid
+from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
@@ -26,11 +28,45 @@ from ..security import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def issue_tokens(db: Session, user: User) -> AuthOut:
+def device_name(request: Request) -> str:
+    """A short, readable name for the browser and system, like "Chrome on Windows"."""
+    ua = request.headers.get("user-agent", "")
+    if "Edg/" in ua:
+        browser = "Edge"
+    elif "OPR/" in ua or "Opera" in ua:
+        browser = "Opera"
+    elif "Firefox/" in ua:
+        browser = "Firefox"
+    elif "Chrome/" in ua or "CriOS/" in ua:
+        browser = "Chrome"
+    elif "Safari/" in ua:
+        browser = "Safari"
+    else:
+        browser = "Browser"
+
+    # Android phones also say "Linux", and iPhones also say "Mac OS X", so those are checked first.
+    if "Android" in ua:
+        system = "Android"
+    elif "iPhone" in ua:
+        system = "iPhone"
+    elif "iPad" in ua:
+        system = "iPad"
+    elif "Windows" in ua:
+        system = "Windows"
+    elif "Mac OS X" in ua or "Macintosh" in ua:
+        system = "Mac"
+    elif "Linux" in ua:
+        system = "Linux"
+    else:
+        system = None
+    return f"{browser} on {system}" if system else browser
+
+
+def issue_tokens(db: Session, user: User, device: str | None = None) -> AuthOut:
     """Create an access token and a refresh token for this user and save the refresh hash."""
     access, expires_in = create_access_token(user.id, user.role)
     raw, token_hash, expires_at = new_refresh_token()
-    db.add(RefreshToken(user_id=user.id, token_hash=token_hash, expires_at=expires_at))
+    db.add(RefreshToken(user_id=user.id, token_hash=token_hash, expires_at=expires_at, device=device))
     db.commit()
     return AuthOut(
         access_token=access,
@@ -46,7 +82,7 @@ def issue_tokens(db: Session, user: User) -> AuthOut:
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(signup_limit)],
 )
-def signup(body: SignupIn, db: Session = Depends(get_db)):
+def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
     email = body.email.lower()
 
     if db.scalar(select(User.id).where(func.lower(User.email) == email)):
@@ -64,11 +100,11 @@ def signup(body: SignupIn, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_409_CONFLICT, "That username or email is already in use.")
 
     db.refresh(user)
-    return issue_tokens(db, user)
+    return issue_tokens(db, user, device_name(request))
 
 
 @router.post("/login", response_model=AuthOut, dependencies=[Depends(login_limit)])
-def login(body: LoginIn, db: Session = Depends(get_db)):
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
     ident = body.identifier.strip().lower()
     user = db.scalar(
         select(User).where(or_(func.lower(User.email) == ident, func.lower(User.username) == ident))
@@ -84,7 +120,7 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email, username or password is incorrect.")
 
     user.last_login_at = utcnow()
-    return issue_tokens(db, user)
+    return issue_tokens(db, user, device_name(request))
 
 
 def make_username(db: Session, email: str) -> str:
@@ -99,7 +135,7 @@ def make_username(db: Session, email: str) -> str:
 
 
 @router.post("/google", response_model=AuthOut, dependencies=[Depends(google_limit)])
-def google_sign_in(body: GoogleIn, db: Session = Depends(get_db)):
+def google_sign_in(body: GoogleIn, request: Request, db: Session = Depends(get_db)):
     claims = verify_google_token(body.credential)
     sub = claims["sub"]
     email = claims["email"].lower()
@@ -151,7 +187,7 @@ def google_sign_in(body: GoogleIn, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "We couldn't sign you in.")
 
     user.last_login_at = now
-    return issue_tokens(db, user)
+    return issue_tokens(db, user, device_name(request))
 
 
 @router.post("/refresh", response_model=AuthOut)
@@ -180,7 +216,7 @@ def refresh(body: RefreshIn, db: Session = Depends(get_db)):
         raise invalid
 
     row.revoked_at = now  # each refresh token works only once
-    return issue_tokens(db, user)
+    return issue_tokens(db, user, row.device)  # the new token keeps the same device name
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -192,11 +228,100 @@ def logout(body: RefreshIn, db: Session = Depends(get_db)):
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+# ---- Where you're signed in ------------------------------------------------------------------
+# Every refresh token that is not revoked or expired is one signed-in device, because each refresh
+# replaces the old token with a new one.
+
+
+class SessionOut(BaseModel):
+    id: uuid.UUID
+    device: str
+    last_active: datetime
+    current: bool
+
+
+class SessionsIn(BaseModel):
+    # The browser's own refresh token, so the server can tell which entry is "this device".
+    refresh_token: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/sessions", response_model=list[SessionOut])
+def list_sessions(
+    body: SessionsIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    current_hash = hash_token(body.refresh_token) if body.refresh_token else None
+    rows = db.scalars(
+        select(RefreshToken)
+        .where(
+            RefreshToken.user_id == user.id,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > utcnow(),
+        )
+        .order_by(RefreshToken.created_at.desc())
+    ).all()
+    return [
+        SessionOut(
+            id=r.id,
+            device=r.device or "Unknown device",
+            last_active=r.created_at,
+            current=current_hash is not None and r.token_hash == current_hash,
+        )
+        for r in rows
+    ]
+
+
+@router.post("/sessions/revoke-others")
+def revoke_other_sessions(
+    body: SessionsIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not body.refresh_token:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "We can't tell which device is this one. Sign in again.")
+    current_hash = hash_token(body.refresh_token)
+    result = db.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.user_id == user.id,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.token_hash != current_hash,
+        )
+        .values(revoked_at=utcnow())
+    )
+    db.commit()
+    return {"revoked": result.rowcount or 0}
+
+
+@router.post("/sessions/{session_id}/revoke")
+def revoke_session(
+    session_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Only your own sign-ins can be ended. Another member's id just does nothing.
+    db.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.id == session_id,
+            RefreshToken.user_id == user.id,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+    )
+    db.commit()
+    return {"ok": True}
+
+
+# ---- Delete account --------------------------------------------------------------------------
+
+
 class DeleteAccountIn(BaseModel):
     confirm: str = Field(max_length=100)
 
 
-@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/delete-account")
 def delete_account(
     body: DeleteAccountIn,
     user: User = Depends(get_current_user),
@@ -248,4 +373,4 @@ def delete_account(
         )
         db.commit()
 
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return {"ok": True}
