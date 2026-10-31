@@ -2,11 +2,13 @@ import re
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
+from ..deps import get_current_user
 from ..google_signin import verify_google_token
 from ..models import RefreshToken, User
 from ..ratelimit import google_limit, login_limit, signup_limit
@@ -187,4 +189,63 @@ def logout(body: RefreshIn, db: Session = Depends(get_db)):
     if row is not None and row.revoked_at is None:
         row.revoked_at = utcnow()
         db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class DeleteAccountIn(BaseModel):
+    confirm: str = Field(max_length=100)
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    body: DeleteAccountIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete the signed-in member's own account. They confirm by typing their username."""
+    if body.confirm.strip().lower() != user.username.lower():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Type your username exactly to confirm.")
+
+    # Never delete the last active admin, or nobody could run the site.
+    if user.role == "admin":
+        other_admins = (
+            db.scalar(
+                select(func.count())
+                .select_from(User)
+                .where(User.role == "admin", User.status == "active", User.id != user.id)
+            )
+            or 0
+        )
+        if other_admins == 0:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "You are the only admin. Make someone else an admin before deleting this account.",
+            )
+
+    user_id = user.id
+    try:
+        # The database removes the diary, lists, follows, likes and notifications along with the member.
+        db.delete(user)
+        db.commit()
+    except IntegrityError:
+        # Something still points at this member and blocks a full delete. Anonymise instead:
+        # wipe everything personal, free the username and email, and end every sign-in.
+        db.rollback()
+        user = db.get(User, user_id)
+        user.status = "deleted"
+        user.username = f"deleted_{secrets.token_hex(4)}"
+        user.email = f"deleted-{user_id}@deleted.invalid"
+        user.password_hash = hash_password(secrets.token_urlsafe(32))
+        user.google_sub = None
+        user.display_name = None
+        user.avatar_url = None
+        user.bio = None
+        user.is_private = True
+        db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=utcnow())
+        )
+        db.commit()
+
     return Response(status_code=status.HTTP_204_NO_CONTENT)

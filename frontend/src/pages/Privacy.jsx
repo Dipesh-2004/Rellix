@@ -2,7 +2,7 @@ import LegalPage, { LegalHeading } from '../components/layout/LegalPage.jsx'
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy" updated="30 October 2026">
+    <LegalPage title="Privacy" updated="31 October 2026">
       <p className="m-0">
         Reelix is a place to log the films you watch. This page explains what we keep about you and why, in plain
         words.
@@ -57,7 +57,10 @@ export default function Privacy() {
       <LegalHeading>Your choices</LegalHeading>
       <p className="m-0">
         You can edit or delete your diary entries and lists at any time, and switch your profile between public and
-        private in Settings. To have your account and everything in it deleted, contact us using the Contact page.
+        private in Settings. You can also delete your whole account yourself in Settings. This removes your profile,
+        diary, reviews, lists, watchlist and follows. If anything can’t be removed completely, your name, email,
+        picture and bio are wiped and the account is closed, so it can no longer be linked to you. If you have a
+        question, use the Contact page.
       </p>
 
       <LegalHeading>Changes</LegalHeading>
