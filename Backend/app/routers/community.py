@@ -3,7 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import DiaryEntry, ReviewLike, User
+from ..models import DiaryEntry, ReviewComment, ReviewLike, User
 from ..schemas.community import CommunityOut, ReviewOut
 from .profiles import optional_user
 
@@ -55,15 +55,24 @@ def community(
             .limit(6)
         ).all()
 
-    # Which of these reviews did the viewer already like?
+    # Which of these reviews did the viewer already like, and how many replies does each have?
     liked_ids: set = set()
+    comment_counts: dict = {}
     if viewer is not None and rows:
+        entry_ids = [entry.id for entry, _, _ in rows]
         liked_ids = set(
             db.scalars(
                 select(ReviewLike.entry_id).where(
                     ReviewLike.user_id == viewer.id,
-                    ReviewLike.entry_id.in_([entry.id for entry, _, _ in rows]),
+                    ReviewLike.entry_id.in_(entry_ids),
                 )
+            ).all()
+        )
+        comment_counts = dict(
+            db.execute(
+                select(ReviewComment.entry_id, func.count(ReviewComment.id))
+                .where(ReviewComment.entry_id.in_(entry_ids))
+                .group_by(ReviewComment.entry_id)
             ).all()
         )
 
@@ -79,6 +88,7 @@ def community(
             created_at=entry.created_at,
             likes=likes,
             liked=entry.id in liked_ids,
+            comments=comment_counts.get(entry.id, 0),
         )
         for entry, author, likes in rows
     ]

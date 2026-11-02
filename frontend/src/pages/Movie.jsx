@@ -31,6 +31,18 @@ function formatDate(iso) {
   })
 }
 
+// "5 min ago", "3 hours ago", "2 days ago".
+function timeAgo(iso) {
+  const secs = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
+  if (secs < 60) return 'just now'
+  const mins = Math.floor(secs / 60)
+  if (mins < 60) return `${mins} min ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`
+  const days = Math.floor(hours / 24)
+  return `${days} ${days === 1 ? 'day' : 'days'} ago`
+}
+
 // 137 minutes becomes "2h 17m".
 function runtimeText(min) {
   if (!min) return null
@@ -148,7 +160,28 @@ function RatingBars({ distribution }) {
 
 const likeCount = (n) => `${n} ${n === 1 ? 'like' : 'likes'}`
 
-// The Like button under a review. The heart changes at once, and goes back if the server says no.
+// The small round buttons in the row under a review.
+const actionButton =
+  'inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent px-3.5 text-sm font-semibold transition-colors hover:bg-surface-2'
+
+function HeartIcon({ filled }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    >
+      <path d="M12 21s-7.5-4.6-9.5-9.2C1.1 8.5 3 5 6.4 5c2 0 3.6 1.1 5.6 3.2C14 6.1 15.6 5 17.6 5 21 5 22.9 8.5 21.5 11.8 19.5 16.4 12 21 12 21z" />
+    </svg>
+  )
+}
+
+// The heart under a review. It changes at once, and goes back if the server says no.
 // A visitor who isn't signed in gets the sign-up popup instead.
 function LikeButton({ review, isOwn, gate }) {
   const { authApi } = useAuth()
@@ -162,7 +195,13 @@ function LikeButton({ review, isOwn, gate }) {
 
   // You can't like your own review, so you just see the count.
   if (isOwn) {
-    return <div className="text-sm text-muted">{likeCount(state.likes)}</div>
+    return (
+      <span className="inline-flex h-10 items-center gap-2 px-3.5 text-sm font-semibold text-muted" title={likeCount(state.likes)}>
+        <HeartIcon filled={false} />
+        {state.likes}
+        <span className="sr-only">{state.likes === 1 ? 'like' : 'likes'}</span>
+      </span>
+    )
   }
 
   async function toggle() {
@@ -182,30 +221,145 @@ function LikeButton({ review, isOwn, gate }) {
   }
 
   return (
-    <div className="flex items-center gap-3">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-pressed={state.liked}
-        className={`inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border bg-transparent px-[18px] text-sm font-semibold ${
-          state.liked ? 'border-accent text-accent' : 'border-line text-ink-soft hover:text-accent'
-        }`}
-      >
-        <svg
-          aria-hidden="true"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill={state.liked ? 'currentColor' : 'none'}
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        >
-          <path d="M12 21s-7.5-4.6-9.5-9.2C1.1 8.5 3 5 6.4 5c2 0 3.6 1.1 5.6 3.2C14 6.1 15.6 5 17.6 5 21 5 22.9 8.5 21.5 11.8 19.5 16.4 12 21 12 21z" />
-        </svg>
-        {state.liked ? 'Liked' : 'Like'}
-      </button>
-      <span className="text-sm text-muted">{likeCount(state.likes)}</span>
+    <button
+      type="button"
+      onClick={toggle}
+      aria-pressed={state.liked}
+      aria-label={`${state.liked ? 'Unlike' : 'Like'} this review. ${likeCount(state.likes)}`}
+      title={state.liked ? 'Unlike' : 'Like'}
+      className={`${actionButton} ${state.liked ? 'text-accent' : 'text-muted hover:text-ink'}`}
+    >
+      <HeartIcon filled={state.liked} />
+      {state.likes}
+    </button>
+  )
+}
+
+// The replies under one review: the list, and a box to write a new one.
+// It loads only when you open it. "onCount" tells the review card the real number of replies.
+function CommentsThread({ reviewId, onCount }) {
+  const { authApi } = useAuth()
+  const [items, setItems] = useState(null)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    authApi(`/reviews/${reviewId}/comments`, { method: 'GET' })
+      .then((data) => {
+        if (!alive) return
+        setItems(data)
+        onCount(data.length)
+      })
+      .catch((err) => alive && setError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message))
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reviewId])
+
+  async function post(e) {
+    e.preventDefault()
+    const body = text.trim()
+    if (!body || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const created = await authApi(`/reviews/${reviewId}/comments`, { method: 'POST', body: { body } })
+      const next = [...(items ?? []), created]
+      setItems(next)
+      onCount(next.length)
+      setText('')
+    } catch (err) {
+      setError(err.status === 401 ? 'Your session ended. Please sign in again.' : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove(id) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await authApi(`/reviews/${reviewId}/comments/${id}`, { method: 'DELETE' })
+      const next = (items ?? []).filter((c) => c.id !== id)
+      setItems(next)
+      onCount(next.length)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="border-t border-line pt-4">
+      {!items && !error && <p className="m-0 text-sm text-muted">Loading…</p>}
+
+      {items && items.length === 0 && <p className="m-0 text-sm text-muted">No comments yet. Be the first.</p>}
+
+      {items && items.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-4 p-0">
+          {items.map((c) => (
+            <li key={c.id} className="flex gap-3">
+              <div className="grid h-8 w-8 flex-none place-items-center rounded-full border border-line-strong bg-surface-2 text-[13px] font-bold text-accent">
+                {c.username[0].toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                  <Link to={`/u/${c.username}`} className="font-semibold hover:text-accent">
+                    {c.display_name || c.username}
+                  </Link>
+                  <span className="text-xs text-muted">{timeAgo(c.created_at)}</span>
+                  {c.can_delete && (
+                    <button
+                      type="button"
+                      onClick={() => remove(c.id)}
+                      disabled={busy}
+                      className="ml-auto cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-muted hover:text-danger disabled:opacity-60"
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+                <p className="m-0 mt-0.5 whitespace-pre-line break-words text-[15px] leading-[1.5] text-ink-soft">{c.body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={post} className="mt-4">
+        <label htmlFor={`comment-${reviewId}`} className="sr-only">
+          Write a comment
+        </label>
+        <textarea
+          id={`comment-${reviewId}`}
+          value={text}
+          maxLength={500}
+          rows={2}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Write a comment…"
+          className="w-full resize-y rounded-xl border border-line-strong bg-surface-2 p-3 text-[15px] text-ink placeholder:text-muted"
+        />
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <span className="text-xs text-muted">{text.length} / 500</span>
+          <button
+            type="submit"
+            disabled={busy || !text.trim()}
+            className="h-10 cursor-pointer rounded-full border-0 bg-accent px-6 text-sm font-bold text-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy ? 'Posting…' : 'Post'}
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            {error}
+          </p>
+        )}
+      </form>
     </div>
   )
 }
@@ -213,10 +367,18 @@ function LikeButton({ review, isOwn, gate }) {
 function ReviewCard({ review, me, onEdit, gate }) {
   const name = review.display_name || review.username
   const isOwn = me === review.username
+  const [open, setOpen] = useState(false)
+  const [commentCount, setCommentCount] = useState(review.comments ?? 0)
+
+  // If the page loads fresh numbers (for example after you log a film), use them.
+  useEffect(() => {
+    setCommentCount(review.comments ?? 0)
+  }, [review.comments])
+
   return (
-    <article className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-6">
+    <article className="flex flex-col gap-4 rounded-[20px] border border-line bg-surface p-6">
       <div className="flex items-center gap-3">
-        <div className="grid h-10 w-10 flex-none place-items-center rounded-full border border-line-strong bg-surface-2 text-[15px] font-bold text-accent">
+        <div className="grid h-11 w-11 flex-none place-items-center rounded-full border border-line-strong bg-surface-2 text-base font-bold text-accent">
           {review.username[0].toUpperCase()}
         </div>
         <div className="min-w-0">
@@ -230,21 +392,64 @@ function ReviewCard({ review, me, onEdit, gate }) {
           </div>
         </div>
       </div>
-      <p className="m-0 whitespace-pre-line text-base leading-[1.55] text-ink-soft">{review.review}</p>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-        <LikeButton review={review} isOwn={isOwn} gate={gate} />
+
+      <p className="m-0 whitespace-pre-line text-base leading-[1.6] text-ink">{review.review}</p>
+
+      {/* Heart, comments, and edit or report. A thin line above separates them from the text. */}
+      <div className="-mx-1.5 mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
+        <div className="flex items-center">
+          <LikeButton review={review} isOwn={isOwn} gate={gate} />
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-label={`Comments, ${commentCount}`}
+            title="Comments"
+            className={`${actionButton} ${open ? 'text-accent' : 'text-muted hover:text-ink'}`}
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill={open ? 'currentColor' : 'none'}
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            >
+              <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+            </svg>
+            {commentCount}
+          </button>
+        </div>
+
         {isOwn ? (
           <button
             type="button"
             onClick={() => onEdit(review)}
-            className="h-11 cursor-pointer rounded-full border border-line-strong bg-transparent px-[18px] text-sm font-semibold text-ink-soft hover:text-accent"
+            className={`${actionButton} text-muted hover:text-accent`}
           >
-            Edit review
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            >
+              <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+            </svg>
+            Edit
           </button>
         ) : (
           <ReportButton entryId={review.id} />
         )}
       </div>
+
+      {open && <CommentsThread reviewId={review.id} onCount={setCommentCount} />}
     </article>
   )
 }
@@ -746,7 +951,7 @@ export default function Movie() {
                 {visitor ? (
                   <LockedReviews count={community?.reviews?.length ?? 0} gate={gate} />
                 ) : community?.reviews.length > 0 ? (
-                  <div className="mt-7 grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5">
+                  <div className="mt-7 grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-5">
                     {community.reviews.map((review) => (
                       <ReviewCard key={review.id} review={review} me={user?.username} onEdit={setEditing} gate={gate} />
                     ))}

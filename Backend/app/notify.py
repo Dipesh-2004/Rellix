@@ -14,15 +14,17 @@ def notify(
     link: str,
     tmdb_id: int | None = None,
 ) -> None:
-    """Add a notification. The same message to the same person is never added twice, so
-    following and unfollowing (or liking and unliking) again and again does not fill the bell.
+    """Add a notification. While the same message to the same person is still unread, it is not
+    added again, so following and unfollowing (or liking and unliking) again and again does not
+    fill the bell. Once they have read it, the next one is added as normal.
     The caller does db.commit()."""
     already = db.scalar(
         select(Notification.id).where(
             Notification.user_id == user_id,
             Notification.kind == kind,
-            Notification.message == message,
+            Notification.message == message[:300],
             Notification.link == link,
+            Notification.read.is_(False),
         )
     )
     if already:
