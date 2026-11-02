@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     omdb_api_key: str = ""
 
+    # Sending email (password reset links). Optional: while the key is empty, nothing is sent and the
+    # link is printed in the backend terminal instead, which is handy while you build.
+    resend_api_key: str = ""
+    email_from: str = "Reelix <onboarding@resend.dev>"
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, v: str) -> str:
