@@ -1,6 +1,7 @@
 from .avatar import Avatar
 from .comment import ReviewComment
 from .diary import DiaryEntry
+from .email_code import EmailCode
 from .follow import Follow
 from .interest import Interest
 from .like import ReviewLike
@@ -14,6 +15,7 @@ from .notification import Notification
 __all__ = [
     "Avatar",
     "DiaryEntry",
+    "EmailCode",
     "Follow",
     "Interest",
     "MovieList",
