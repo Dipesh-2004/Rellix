@@ -23,8 +23,10 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     omdb_api_key: str = ""
 
-    # Sending email (password reset links). Optional: while the key is empty, nothing is sent and the
-    # link is printed in the backend terminal instead, which is handy while you build.
+    # Sending email (password reset links). All optional. The first one that is set is used:
+    # Brevo, then Resend. With neither set, nothing is sent and the link is printed in the
+    # backend terminal instead, which is handy while you build.
+    brevo_api_key: str = ""
     resend_api_key: str = ""
     email_from: str = "Reelix <onboarding@resend.dev>"
 
