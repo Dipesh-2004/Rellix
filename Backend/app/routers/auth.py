@@ -1,20 +1,30 @@
 import re
 import secrets
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..deps import get_current_user
 from ..google_signin import verify_google_token
-from ..models import RefreshToken, User
-from ..ratelimit import google_limit, login_limit, signup_limit
-from ..schemas.auth import AuthOut, GoogleIn, LoginIn, RefreshIn, SignupIn, UserOut
+from ..mailer import send_email
+from ..models import EmailCode, RefreshToken, User
+from ..ratelimit import code_verify_limit, email_code_limit, google_limit, login_limit, signup_limit
+from ..schemas.auth import (
+    AuthOut,
+    EmailCodeIn,
+    EmailCodeVerifyIn,
+    GoogleIn,
+    LoginIn,
+    RefreshIn,
+    SignupIn,
+    UserOut,
+)
 from ..security import (
     as_utc,
     create_access_token,
@@ -26,6 +36,10 @@ from ..security import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+CODE_MINUTES = 10  # how long an emailed code works
+CODE_MAX_TRIES = 5  # wrong guesses allowed per code
+CODE_RESEND_SECONDS = 60  # the shortest wait between two codes for one email
 
 
 def device_name(request: Request) -> str:
@@ -76,6 +90,99 @@ def issue_tokens(db: Session, user: User, device: str | None = None) -> AuthOut:
     )
 
 
+# ---- Email codes (proving an email is real before an account is made) ------------------------
+
+
+def _code_email(code: str) -> tuple[str, str, str]:
+    """The subject, the HTML version and the plain-text version of the code email."""
+    subject = f"{code} is your Reelix code"
+    text = (
+        f"Your Reelix confirmation code is: {code}\n\n"
+        f"It works for {CODE_MINUTES} minutes. Type it into the sign-up page to confirm this email.\n\n"
+        "If you didn't ask for this, you can ignore this email."
+    )
+    html = f"""\
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111">
+  <h2 style="margin:0 0 12px">Confirm your email</h2>
+  <p style="margin:0 0 20px;line-height:1.5">
+    Type this code into the Reelix sign-up page. It works for {CODE_MINUTES} minutes.
+  </p>
+  <p style="margin:0 0 24px;font-size:34px;font-weight:bold;letter-spacing:8px;background:#f3f3f3;padding:16px;text-align:center;border-radius:12px">
+    {code}
+  </p>
+  <p style="margin:0;font-size:13px;color:#555">
+    If you didn't ask for this, ignore this email.
+  </p>
+</div>"""
+    return subject, html, text
+
+
+def _check_code(db: Session, email: str, code: str) -> EmailCode:
+    """Return the matching code row, or raise. A wrong guess is counted against the code."""
+    row = db.scalar(
+        select(EmailCode)
+        .where(EmailCode.email == email, EmailCode.used_at.is_(None))
+        .order_by(EmailCode.created_at.desc())
+        .limit(1)
+    )
+    if row is None or as_utc(row.expires_at) <= utcnow():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That code has expired. Request a new one.")
+    if row.attempts >= CODE_MAX_TRIES:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Too many wrong tries. Request a new code.")
+
+    if not secrets.compare_digest(row.code_hash, hash_token(f"{email}:{code}")):
+        row.attempts += 1
+        db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That code isn't right. Check it and try again.")
+    return row
+
+
+@router.post(
+    "/email-code",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(email_code_limit)],
+)
+def send_email_code(body: EmailCodeIn, background: BackgroundTasks, db: Session = Depends(get_db)):
+    email = body.email.lower()
+
+    if db.scalar(select(User.id).where(func.lower(User.email) == email)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists.")
+
+    now = utcnow()
+    latest = db.scalar(
+        select(EmailCode).where(EmailCode.email == email).order_by(EmailCode.created_at.desc()).limit(1)
+    )
+    if latest is not None and (now - as_utc(latest.created_at)).total_seconds() < CODE_RESEND_SECONDS:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Please wait a minute before asking for another code.")
+
+    # Tidy up: forget codes that are more than a day old, and retire any unused code for this email.
+    db.execute(delete(EmailCode).where(EmailCode.expires_at < now - timedelta(days=1)))
+    db.execute(
+        update(EmailCode).where(EmailCode.email == email, EmailCode.used_at.is_(None)).values(used_at=now)
+    )
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    db.add(
+        EmailCode(
+            email=email,
+            code_hash=hash_token(f"{email}:{code}"),
+            expires_at=now + timedelta(minutes=CODE_MINUTES),
+        )
+    )
+    db.commit()
+
+    subject, html, text = _code_email(code)
+    background.add_task(send_email, email, subject, html, text)
+    return {"message": "We sent a 6-digit code to your email.", "expires_in": CODE_MINUTES * 60}
+
+
+@router.post("/email-code/verify", dependencies=[Depends(code_verify_limit)])
+def verify_email_code(body: EmailCodeVerifyIn, db: Session = Depends(get_db)):
+    # Only checks the code, so the page can move on to the next step. The code is used up at sign-up.
+    _check_code(db, body.email.lower(), body.code)
+    return {"ok": True}
+
+
 @router.post(
     "/signup",
     response_model=AuthOut,
@@ -90,7 +197,17 @@ def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)):
     if db.scalar(select(User.id).where(func.lower(User.username) == body.username.lower())):
         raise HTTPException(status.HTTP_409_CONFLICT, "That username is taken.")
 
-    user = User(username=body.username, email=email, password_hash=hash_password(body.password))
+    # The emailed code proves this email belongs to the person signing up.
+    code_row = _check_code(db, email, body.code)
+    now = utcnow()
+    code_row.used_at = now  # a code works once
+
+    user = User(
+        username=body.username,
+        email=email,
+        password_hash=hash_password(body.password),
+        email_verified_at=now,
+    )
     db.add(user)
     try:
         db.flush()
