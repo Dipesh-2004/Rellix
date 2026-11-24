@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import LegalPage, { LegalHeading } from '../components/layout/LegalPage.jsx'
 
 // Change this to the real address people should write to.
-const CONTACT_EMAIL = 'hello@example.com'
+const CONTACT_EMAIL = 'reelix529@gmail.com'
 
 export default function Contact() {
   return (
