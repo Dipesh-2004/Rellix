@@ -7,10 +7,21 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
 
 
+class EmailCodeIn(BaseModel):
+    email: EmailStr
+
+
+class EmailCodeVerifyIn(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^\d{6}$")
+
+
 class SignupIn(BaseModel):
     username: str = Field(min_length=3, max_length=20)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+    # The 6-digit code that was emailed to this address.
+    code: str = Field(pattern=r"^\d{6}$")
 
     @field_validator("username")
     @classmethod
