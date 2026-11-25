@@ -2,7 +2,7 @@ import LegalPage, { LegalHeading } from '../components/layout/LegalPage.jsx'
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy" updated="31 October 2026">
+    <LegalPage title="Privacy" updated="24 November 2026">
       <p className="m-0">
         Reelix is a place to log the films you watch. This page explains what we keep about you and why, in plain
         words.
@@ -16,6 +16,7 @@ export default function Privacy() {
         <li>Notifications we send you inside Reelix, for example when a film you were waiting for is released.</li>
         <li>Profile details you choose to add: display name, bio, and picture.</li>
         <li>Reports you send about reviews, so a moderator can look at them.</li>
+        <li>Visits: once a day for each browser, we record the date and how many pages it opened. If you are signed in, this is linked to your account, so the team can see which members are active. If you are not signed in, it is linked only to a random number kept in your browser, never to your name. We don’t store your IP address, and we delete these records after 90 days. If your browser sends “Do Not Track” or “Global Privacy Control”, we record nothing about your visits.</li>
       </ul>
 
       <LegalHeading>Who can see it</LegalHeading>
@@ -26,13 +27,15 @@ export default function Privacy() {
         <li>Reviews are only shown to members who are signed in.</li>
         <li>Your email address is never shown to other members.</li>
         <li>The small Reelix team that runs the site can see member email addresses, sign-up dates, and activity counts. They can read the reviews of public profiles, and can hide a review or suspend an account that breaks the rules. They cannot read the diary or reviews of a private profile.</li>
+        <li>Visit figures, including which signed-in members visited and how often, can be seen by admins only.</li>
       </ul>
 
       <LegalHeading>Browser storage</LegalHeading>
       <p className="m-0">
         To keep you signed in, Reelix saves a sign-in token in your browser’s storage. It is needed for the site to
         work. We also remember the country you pick under “Where to watch”, only in your browser, so you don’t have
-        to pick it again. We don’t use advertising or tracking cookies.
+        to pick it again, and we keep a random visitor number in your browser, which is used to count visits as
+        described above. We don’t use advertising or tracking cookies.
       </p>
 
       <LegalHeading>Film information and credits</LegalHeading>
