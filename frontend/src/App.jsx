@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom'
+import VisitTracker from './components/VisitTracker.jsx'
 import Home from './pages/Home.jsx'
 import Search from './pages/Search.jsx'
 import Movies from './pages/Movies.jsx'
@@ -23,31 +24,34 @@ import NotFound from './pages/NotFound.jsx'
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/search" element={<Search />} />
-      <Route path="/movies" element={<Movies />} />
-      <Route path="/movie/:id" element={<Movie />} />
-      <Route path="/person/:id" element={<Person />} />
-      <Route path="/diary" element={<Diary />} />
-      <Route path="/watchlist" element={<Watchlist />} />
-      {/* The header link says "Watchlists". Until the curated lists exist, it opens your own watchlist. */}
-      <Route path="/watchlists" element={<Watchlist />} />
-      <Route path="/interested" element={<Interested />} />
-      <Route path="/lists" element={<Lists />} />
-      <Route path="/lists/:id" element={<ListDetail />} />
-      <Route path="/community" element={<Community />} />
-      <Route path="/admin" element={<Admin />} />
-      <Route path="/admin/reports" element={<Admin />} />
-      <Route path="/u/:username" element={<Profile />} />
-      <Route path="/settings" element={<Settings />} />
-      <Route path="/signin" element={<SignIn />} />
-      <Route path="/signup" element={<SignUp />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/privacy" element={<Privacy />} />
-      <Route path="/terms" element={<Terms />} />
-      <Route path="/contact" element={<Contact />} />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <>
+      <VisitTracker />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/search" element={<Search />} />
+        <Route path="/movies" element={<Movies />} />
+        <Route path="/movie/:id" element={<Movie />} />
+        <Route path="/person/:id" element={<Person />} />
+        <Route path="/diary" element={<Diary />} />
+        <Route path="/watchlist" element={<Watchlist />} />
+        {/* The header link says "Watchlists". Until the curated lists exist, it opens your own watchlist. */}
+        <Route path="/watchlists" element={<Watchlist />} />
+        <Route path="/interested" element={<Interested />} />
+        <Route path="/lists" element={<Lists />} />
+        <Route path="/lists/:id" element={<ListDetail />} />
+        <Route path="/community" element={<Community />} />
+        <Route path="/admin" element={<Admin />} />
+        <Route path="/admin/reports" element={<Admin />} />
+        <Route path="/u/:username" element={<Profile />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/signin" element={<SignIn />} />
+        <Route path="/signup" element={<SignUp />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
   )
 }
