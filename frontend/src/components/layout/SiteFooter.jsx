@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { footerColumns } from '../../data/sample.js'
 
 // These links lead to pages that don't exist yet, so they stay hidden.
-const HIDDEN = new Set(['About', 'Cookies'])
+const HIDDEN = new Set(['Cookies'])
 
 export default function SiteFooter() {
   const columns = footerColumns
