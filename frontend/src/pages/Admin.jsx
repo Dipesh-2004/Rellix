@@ -102,6 +102,97 @@ function Overview({ goTo }) {
   )
 }
 
+/* ---------- Visitors (admins only) ---------- */
+
+function Visitors({ onOpenMember }) {
+  const { data, error } = useAdminData('/admin/visits')
+  return (
+    <>
+      <ErrorLine error={error} />
+      {data && (
+        <>
+          <div className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+            <Stat label="Visitors today" value={data.today.visitors} highlight={data.today.visitors > 0} />
+            <Stat label="Members today" value={data.today.members} />
+            <Stat label="Guests today" value={data.today.anonymous} />
+            <Stat label="Page views today" value={data.today.page_views} />
+            <Stat label="Visitors, last 7 days" value={data.week.visitors} />
+            <Stat label="Visitors, last 30 days" value={data.month.visitors} />
+          </div>
+          <p className="mt-4 max-w-[640px] text-sm text-muted">
+            Days follow Nepal time. A guest is a browser that wasn’t signed in, counted by a random number kept in that
+            browser, so one person on two devices counts twice.
+          </p>
+
+          <h3 className="m-0 mt-12 text-[24px] font-extrabold tracking-[-0.02em]">Last 14 days</h3>
+          <div className="mt-4 overflow-x-auto rounded-[20px] border border-line">
+            <table className="w-full min-w-[480px] border-collapse text-left text-[15px]">
+              <thead>
+                <tr className="border-b border-line text-xs uppercase tracking-[0.08em] text-muted">
+                  <th className="px-4 py-3 font-semibold">Day</th>
+                  <th className="px-4 py-3 font-semibold">Visitors</th>
+                  <th className="px-4 py-3 font-semibold">Members</th>
+                  <th className="px-4 py-3 font-semibold">Page views</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.daily.map((d) => (
+                  <tr key={d.day} className="border-b border-line last:border-b-0">
+                    <td className="px-4 py-3 text-ink-soft">{fmtDate(d.day)}</td>
+                    <td className="px-4 py-3 font-semibold">{d.visitors}</td>
+                    <td className="px-4 py-3">{d.members}</td>
+                    <td className="px-4 py-3">{d.page_views}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <h3 className="m-0 mt-12 text-[24px] font-extrabold tracking-[-0.02em]">Members who visited, last 7 days</h3>
+          {data.members.length === 0 && <p className="mt-4 text-ink-soft">No signed-in visits yet.</p>}
+          {data.members.length > 0 && (
+            <div className="mt-4 overflow-x-auto rounded-[20px] border border-line">
+              <table className="w-full min-w-[560px] border-collapse text-left text-[15px]">
+                <thead>
+                  <tr className="border-b border-line text-xs uppercase tracking-[0.08em] text-muted">
+                    <th className="px-4 py-3 font-semibold">Member</th>
+                    <th className="px-4 py-3 font-semibold">Last seen</th>
+                    <th className="px-4 py-3 font-semibold">Days visited</th>
+                    <th className="px-4 py-3 font-semibold">Page views</th>
+                    <th className="px-4 py-3" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.members.map((m) => (
+                    <tr key={m.id} className="border-b border-line last:border-b-0">
+                      <td className="px-4 py-3">
+                        <div className="font-semibold">{m.display_name || m.username}</div>
+                        <div className="text-sm text-muted">{m.username}</div>
+                      </td>
+                      <td className="px-4 py-3 text-ink-soft">{fmtTime(m.last_seen_at)}</td>
+                      <td className="px-4 py-3">{m.days}</td>
+                      <td className="px-4 py-3">{m.page_views}</td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onOpenMember(m.username)}
+                          className="h-9 cursor-pointer rounded-full border border-line-strong bg-transparent px-4 text-sm font-semibold text-ink hover:text-accent"
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
 /* ---------- Members ---------- */
 
 function Members({ onOpen }) {
@@ -518,6 +609,9 @@ export default function Admin() {
   }, [])
 
   const allowed = user && (user.role === 'admin' || user.role === 'moderator')
+  const isAdmin = user?.role === 'admin'
+  // Visit figures are for admins only, so moderators don't get this tab.
+  const tabs = isAdmin ? [...TABS, ['visitors', 'Visitors']] : TABS
 
   function goTo(next) {
     setSelected(null)
@@ -553,7 +647,7 @@ export default function Admin() {
         {allowed && (
           <>
             <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
-              {TABS.map(([id, label]) => (
+              {tabs.map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
@@ -574,11 +668,12 @@ export default function Admin() {
             {tab === 'overview' && <Overview goTo={goTo} />}
             {tab === 'members' &&
               (selected ? (
-                <MemberDetail key={selected} username={selected} onBack={() => setSelected(null)} isAdmin={user.role === 'admin'} />
+                <MemberDetail key={selected} username={selected} onBack={() => setSelected(null)} isAdmin={isAdmin} />
               ) : (
                 <Members onOpen={setSelected} />
               ))}
             {tab === 'reports' && <Reports onOpenMember={openMember} />}
+            {tab === 'visitors' && isAdmin && <Visitors onOpenMember={openMember} />}
           </>
         )}
       </main>
