@@ -26,6 +26,7 @@ from .routers import (
     search,
     stats,
     users,
+    visits,
     watchlist,
 )
 
@@ -63,6 +64,7 @@ app.include_router(admin.router)
 app.include_router(interests.router)
 app.include_router(people.router)
 app.include_router(notifications.router)
+app.include_router(visits.router)
 
 
 @app.get("/health")
