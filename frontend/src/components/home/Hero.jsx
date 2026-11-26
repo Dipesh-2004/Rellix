@@ -71,15 +71,7 @@ export default function Hero() {
           <HeroSearch />
         </div>
       </div>
-
-      {/* The vertical "Scroll to explore" label, large screens only */}
-      <a
-        href="#diary"
-        className="absolute bottom-10 right-10 z-10 hidden items-center gap-4 text-[12px] font-bold uppercase tracking-[0.14em] text-accent [writing-mode:vertical-rl] lg:flex"
-      >
-        Scroll to explore
-        <span aria-hidden="true" className="h-14 w-px bg-accent" />
-      </a>
+   
     </div>
   )
 }
