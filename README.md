@@ -1,146 +1,135 @@
 # Reelix
 
-Reelix is a movie diary and discovery site. Log the films you watch, rate and review them, build watchlists and
-lists, follow other members, and find what to watch next.
+Reelix is a movie diary I built to log the films I watch. You can rate them, write a short review, keep a watchlist,
+make lists, and follow other people to see what they're watching.
 
-## Features
+Live site: https://rellix-eosin.vercel.app
 
-- **Diary, ratings and reviews.** Reviews are shown only to signed-in members.
-- **Likes and comments** on reviews, with notifications in a bell menu.
-- **Watchlist, custom lists and "Interested"** (films you are waiting for).
-- **Follow members**, a community page, and profiles that can be public or private.
-- **Film pages** with cast, crew, trailers, where to watch, and IMDb ratings.
-- **Search** for films and people, plus recommendations.
-- **Accounts:** sign up with an emailed 6-digit code, sign in with email or Google, reset a forgotten password by
-  email, see and end your signed-in devices, and delete your own account.
-- **Admin tools:** member list, reports and review moderation, and visit statistics (admins only).
+I'm a student and this is a learning project, so it's still growing and there are probably bugs. If you find one,
+tell me.
 
-## Built with
+## What it does
 
-| Part     | Tools                                                                      |
-| -------- | -------------------------------------------------------------------------- |
-| Frontend | React 19, Vite, Tailwind CSS v4, React Router                              |
-| Backend  | FastAPI, SQLAlchemy 2, Alembic, Pydantic                                   |
-| Database | PostgreSQL (Neon)                                                          |
-| Data     | TMDB (films, cast, trailers), OMDb (IMDb ratings), JustWatch (streaming)   |
-| Email    | Brevo (or Resend) for sign-up codes and password reset links               |
-| Hosting  | Vercel (frontend), Render (backend)                                        |
+You can keep a diary of films with ratings and reviews, save films to a watchlist, make your own lists, and follow
+other members. Each film page shows the cast, the trailer, where it's streaming, and the IMDb rating. People can
+like and comment on reviews, and you get a notification when they do.
 
-## Project layout
+Sign up asks for your email and sends a 6-digit code, so fake emails can't make accounts. You can also sign in with
+Google, reset a forgotten password by email, see which devices you're signed in on, and delete your own account.
+
+Reviews are only visible to signed-in members. Profiles can be public or private.
+
+There's also an admin page for members, reports, and visit numbers. Only admins can see the visit numbers.
+
+## What it's made with
+
+The frontend is React with Vite and Tailwind. The backend is FastAPI with SQLAlchemy and Alembic, and the database is
+PostgreSQL on Neon. Film data comes from TMDB, and IMDb ratings come from OMDb. Emails go out through Brevo. The
+frontend is hosted on Vercel and the backend on Render.
+
+## Folders
 
 ```
-Reelix/
-├── Backend/              FastAPI app
-│   ├── app/              routers, models, schemas, security, mailer
-│   ├── migrations/       Alembic migrations
-│   └── requirements.txt
-└── frontend/             React app
-    └── src/              pages, components, auth, lib
+Backend/    the FastAPI server (app/ has the code, migrations/ has the database changes)
+frontend/   the React website
 ```
 
-## Run it on your computer
+## Running it on your computer
 
-You need Python 3.12 or newer, Node.js, and a PostgreSQL database (a free Neon project works).
+You need Python, Node.js, and a PostgreSQL database. A free Neon database works fine.
 
-### 1. Backend
+Start with the backend:
 
-```bash
+```
 cd Backend
 python -m venv .venv
-.venv\Scripts\activate          # Windows
-# source .venv/bin/activate     # macOS / Linux
+.venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Create a file named `Backend/.env` with your own values (see the table below), then create the tables and start the
-server:
+On Mac or Linux the activate line is `source .venv/bin/activate`.
 
-```bash
+Next, make a file called `Backend/.env`. It needs these lines, with your own values:
+
+```
+DATABASE_URL=
+JWT_SECRET=
+FRONTEND_ORIGIN=http://localhost:5173
+TMDB_READ_TOKEN=
+```
+
+`JWT_SECRET` has to be at least 32 characters. You can make one with:
+
+```
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+These are optional:
+
+```
+OMDB_API_KEY=         IMDb ratings
+GOOGLE_CLIENT_ID=     "Continue with Google"
+BREVO_API_KEY=        sending emails
+EMAIL_FROM=           the sender address, must be verified in Brevo
+```
+
+If you don't set an email key, the sign-up codes and reset links are printed in the backend terminal instead of being
+sent. That's useful while testing.
+
+Then create the tables and start the server:
+
+```
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-The API runs at http://127.0.0.1:8000. Interactive API docs are at http://127.0.0.1:8000/docs.
+The backend runs at http://127.0.0.1:8000, and http://127.0.0.1:8000/docs lists every route.
 
-### 2. Frontend
+Now the frontend, in a second terminal:
 
-In a second terminal:
-
-```bash
+```
 cd frontend
 npm install
 npm run dev
 ```
 
-The site runs at http://localhost:5173. In development, Vite forwards requests from `/api` to the backend on port
-8000, so no extra setting is needed. If the site shows "Cannot reach the server", the backend is not running.
+Open http://localhost:5173. While developing, Vite sends anything under `/api` to the backend, so you don't need to
+set anything else. If the site says it can't reach the server, the backend isn't running.
 
-## Settings
+Please don't commit `.env` or `.env.local`. They have secrets in them.
 
-### Backend (`Backend/.env`)
+## Changing the database
 
-| Name               | Needed?  | What it is                                                                 |
-| ------------------ | -------- | -------------------------------------------------------------------------- |
-| `DATABASE_URL`     | Required | PostgreSQL connection string                                               |
-| `JWT_SECRET`       | Required | A long random secret, at least 32 characters                               |
-| `FRONTEND_ORIGIN`  | Required | The website's address, with no slash at the end (`http://localhost:5173`)  |
-| `TMDB_READ_TOKEN`  | Needed for films | TMDB API read access token                                         |
-| `OMDB_API_KEY`     | Optional | IMDb ratings through OMDb                                                  |
-| `GOOGLE_CLIENT_ID` | Optional | Turns on "Continue with Google"                                            |
-| `BREVO_API_KEY`    | Optional | Sends emails through Brevo                                                 |
-| `RESEND_API_KEY`   | Optional | Sends emails through Resend if Brevo is not set                            |
-| `EMAIL_FROM`       | Optional | The sender, for example `Reelix <you@example.com>`. It must be a verified sender |
+If you change a model, make sure it's exported in `Backend/app/models/__init__.py`, then run:
 
-With no email key set, emails (sign-up codes and password reset links) are printed in the backend terminal instead
-of being sent, which is handy while building.
-
-Make a secret with:
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
-
-### Frontend (`frontend/.env.local`)
-
-| Name           | What it is                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| `VITE_API_URL` | The backend's address in production (no slash at the end, no `/api`). Not needed locally.   |
-
-Also add the variable the Google sign-in button reads for its client ID, if you use Google sign-in.
-
-> **Never commit `.env` or `.env.local`.** They hold secrets and are ignored by git.
-
-## Database changes
-
-Change a model in `Backend/app/models`, make sure it is exported in `Backend/app/models/__init__.py`, then:
-
-```bash
-alembic revision --autogenerate -m "describe the change"
+alembic revision --autogenerate -m "what changed"
 alembic upgrade head
 ```
 
-Open the new file in `Backend/migrations/versions/` and check it is not empty before running `upgrade`.
+Open the new file in `Backend/migrations/versions/` before you upgrade and check it isn't empty. I forgot to export a
+model once and got an empty migration, so now I always look.
 
-## Deploying
+## Putting it online
 
-- **Backend on Render:** Root Directory `Backend`, Build Command `pip install -r requirements.txt`, Start Command
-  `uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"`, Health Check Path
-  `/health`. Add the backend settings above in Render's Environment page.
-- **Frontend on Vercel:** Root Directory `frontend`, and set `VITE_API_URL` to the Render address. After changing
-  an environment variable, redeploy, because the value is built into the site.
-- Set `FRONTEND_ORIGIN` on Render to the exact Vercel address, and add that address to the Google OAuth client's
-  **Authorized JavaScript origins**.
-- Render's free plan sleeps when idle, so the first visit after a break can take about a minute.
+On Render I use `Backend` as the root directory, `pip install -r requirements.txt` as the build command, and this as
+the start command:
 
-## Security notes
+```
+uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+```
 
-- Passwords are hashed with Argon2. Sign-in uses a short-lived access token and rotating refresh tokens.
-- Sign-up, sign-in, password reset and email codes are rate limited.
-- Reviews are only returned by the API to signed-in members, and admin routes check the role on the server.
+The settings from the `.env` section go into Render's environment page. On Vercel the root directory is `frontend`,
+and I set `VITE_API_URL` to the Render address, with no slash at the end. After changing a Vercel variable, redeploy,
+because it's built into the site.
+
+`FRONTEND_ORIGIN` on Render has to match the Vercel address exactly, and the same address has to be added to the
+authorised JavaScript origins in the Google OAuth settings.
+
+Render's free plan goes to sleep when nobody visits, so the first load after a break can take around a minute.
 
 ## Credits
 
-- Film information, cast, crew and trailers: [TMDB](https://www.themoviedb.org/). This product uses the TMDB API but
-  is not endorsed or certified by TMDB.
-- Streaming availability: JustWatch.
-- IMDb ratings: the OMDb API. IMDb is a trademark of its owner, and Reelix is not affiliated with it.
+Film information, cast, crew, and trailers come from [TMDB](https://www.themoviedb.org/). This product uses the TMDB
+API but is not endorsed or certified by TMDB. Streaming availability is from JustWatch. IMDb ratings come through the
+OMDb API, and IMDb is a trademark of its owner. Reelix isn't affiliated with it.
