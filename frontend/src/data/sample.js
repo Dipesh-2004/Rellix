@@ -35,6 +35,6 @@ export const curatedLists = [
 
 export const footerColumns = [
   { title: 'Explore', links: ['Movies', 'Watchlists', 'Diary', 'Lists', 'Community'] },
-  { title: 'Company', links: ['About', 'Contact'] },
+  { title: 'Company', links: ['About Us', 'Contact'] },
   { title: 'Legal', links: ['Privacy', 'Terms', 'Cookies'] },
 ]
