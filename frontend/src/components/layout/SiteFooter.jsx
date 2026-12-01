@@ -4,6 +4,14 @@ import { footerColumns } from '../../data/sample.js'
 // These links lead to pages that don't exist yet, so they stay hidden.
 const HIDDEN = new Set(['Cookies'])
 
+// Most links go to "/" plus their name in lowercase ("Contact" goes to /contact).
+// If a link's name doesn't match its address, list it here.
+const PATHS = {
+  'About Us': '/about',
+}
+
+const pathFor = (label) => PATHS[label] ?? `/${label.toLowerCase()}`
+
 export default function SiteFooter() {
   const columns = footerColumns
     .map((col) => ({ ...col, links: col.links.filter((label) => !HIDDEN.has(label)) }))
@@ -24,7 +32,7 @@ export default function SiteFooter() {
             <nav key={col.title} aria-label={col.title} className="flex flex-col gap-3 text-[15px] text-ink-soft">
               <span className="text-xs font-bold uppercase tracking-[0.1em] text-ink">{col.title}</span>
               {col.links.map((label) => (
-                <Link key={label} to={`/${label.toLowerCase()}`} className="hover:text-accent">
+                <Link key={label} to={pathFor(label)} className="hover:text-accent">
                   {label}
                 </Link>
               ))}
