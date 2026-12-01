@@ -58,20 +58,20 @@ export default function Hero() {
 
       <SiteHeader transparent />
 
-      <div className="gutter relative z-10 flex min-h-[600px] items-end py-16">
-        <div className="min-w-0 max-w-[700px]">
-          <h1 className="m-0 text-[clamp(48px,7vw,92px)] font-extrabold leading-[0.95] tracking-[-0.035em]">
+      <div className="gutter relative z-10 flex min-h-[640px] items-end py-16">
+        <div className="min-w-0 max-w-[780px]">
+          {/* The headline size is the clamp(...) numbers: smallest, scales with the screen, largest. */}
+          <h1 className="m-0 text-[clamp(52px,7.6vw,104px)] font-extrabold leading-[0.95] tracking-[-0.035em]">
             <span className="block">Find films.</span>
             <span className="block">Track stories.</span>
             <span className="block text-accent">Love cinema.</span>
           </h1>
-          <p className="mt-7 max-w-[380px] text-lg leading-[1.55] text-ink-soft">
+          <p className="mt-8 max-w-[470px] text-xl leading-[1.55] text-ink-soft">
             Reelix helps you discover films you’ll love, log what you’ve watched, and build your cinematic journey.
           </p>
           <HeroSearch />
         </div>
       </div>
-   
     </div>
   )
 }
