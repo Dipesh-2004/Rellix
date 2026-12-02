@@ -2,12 +2,36 @@ import { useState } from 'react'
 import SiteHeader from '../layout/SiteHeader.jsx'
 import HeroSearch from './HeroSearch.jsx'
 
+// The photo fades to transparent at the bottom, and on bigger screens also on its left side.
+// Two fades are combined, so it melts into the page and no hard edge is left.
+// To make the bottom fade longer, lower the 55% (for example 40%). Shorter: raise it (70%).
+const styles = `
+.hero-photo {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+}
+@media (min-width: 768px) {
+  .hero-photo {
+    -webkit-mask-image:
+      linear-gradient(to right, transparent 0%, rgba(0,0,0,0.5) 18%, #000 42%),
+      linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+    mask-image:
+      linear-gradient(to right, transparent 0%, rgba(0,0,0,0.5) 18%, #000 42%),
+      linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+}
+`
+
 export default function Hero() {
   // If hero.jpg is missing, the glow and rings stay, so the page never looks broken.
   const [photoOk, setPhotoOk] = useState(true)
 
   return (
     <div className="relative overflow-hidden">
+      <style>{styles}</style>
+
       {/* Layer 1: a soft orange glow behind the photo (also the fallback if there is no photo).
           To make it weaker, lower the 0.28 and 0.12 numbers. To remove it, set them to 0. */}
       <div
@@ -19,17 +43,15 @@ export default function Hero() {
         }}
       />
 
-      {/* Layer 2: the photo on the right side.
-          A narrower box (md:w-[58%]) means less zoom. A bigger number zooms in more.
-          object-[60%_25%] moves the picture: the first number left/right, the second up/down.
-          The mask fades the photo's left side to nothing, so there is no hard edge. */}
+      {/* Layer 2: the photo. On a phone it fills the hero. On a bigger screen (md:) it sits on the right 58%.
+          object-[60%_25%] moves the picture: the first number left/right, the second up/down. */}
       {photoOk ? (
         <img
           src="/hero.jpg"
           alt=""
           aria-hidden="true"
           onError={() => setPhotoOk(false)}
-          className="absolute right-0 top-0 h-full w-full object-cover object-[60%_25%] md:w-[58%] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.5)_18%,black_42%)] [mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.5)_18%,black_42%)]"
+          className="hero-photo absolute right-0 top-0 h-full w-full object-cover object-[60%_25%] md:w-[58%]"
         />
       ) : (
         <svg
@@ -45,20 +67,30 @@ export default function Hero() {
         </svg>
       )}
 
-      {/* Layer 3: a soft shade on the left so the headline stays readable,
-          and a little at the top and bottom for the menu and the next section */}
+      {/* Layer 3a, phones only: one even, light shade so the text stays readable. */}
       <div
         aria-hidden="true"
-        className="absolute inset-0"
+        className="absolute inset-0 md:hidden"
         style={{
           background:
-            'linear-gradient(90deg, rgba(11,10,9,0.95) 0%, rgba(11,10,9,0.7) 30%, rgba(11,10,9,0.25) 52%, rgba(11,10,9,0) 70%), linear-gradient(0deg, #0B0A09 0%, rgba(11,10,9,0) 22%), linear-gradient(180deg, rgba(11,10,9,0.55) 0%, rgba(11,10,9,0) 24%)',
+            'linear-gradient(180deg, rgba(11,10,9,0.5) 0%, rgba(11,10,9,0.38) 35%, rgba(11,10,9,0.62) 100%)',
+        }}
+      />
+
+      {/* Layer 3b, bigger screens only: shade on the left for the headline, and a little at the top for the menu.
+          Nothing is added at the bottom, because the photo fades out by itself. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 hidden md:block"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(11,10,9,0.95) 0%, rgba(11,10,9,0.7) 30%, rgba(11,10,9,0.25) 52%, rgba(11,10,9,0) 70%), linear-gradient(180deg, rgba(11,10,9,0.55) 0%, rgba(11,10,9,0) 24%)',
         }}
       />
 
       <SiteHeader transparent />
 
-      <div className="gutter relative z-10 flex min-h-[640px] items-end py-16">
+      <div className="gutter relative z-10 flex min-h-[640px] items-end pb-8 pt-16">
         <div className="min-w-0 max-w-[780px]">
           {/* The headline size is the clamp(...) numbers: smallest, scales with the screen, largest. */}
           <h1 className="m-0 text-[clamp(52px,7.6vw,104px)] font-extrabold leading-[0.95] tracking-[-0.035em]">
