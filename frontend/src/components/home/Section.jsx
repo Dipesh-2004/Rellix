@@ -4,7 +4,7 @@ export default function Section({ id, label, heading, text, linkTo, linkLabel, c
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className="gutter flex flex-wrap items-center gap-12 py-[88px]"
+      className="gutter flex flex-wrap items-center gap-12 py-[56px]"
     >
       <div className="min-w-0 flex-[0_1_300px]">
         <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-accent">{label}</div>
