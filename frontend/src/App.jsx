@@ -1,4 +1,7 @@
-import { Route, Routes } from 'react-router-dom'
+
+import { useEffect } from 'react'
+import { Route, Routes, useLocation } from 'react-router-dom'
+
 import VisitTracker from './components/VisitTracker.jsx'
 import Home from './pages/Home.jsx'
 import Search from './pages/Search.jsx'
@@ -24,9 +27,21 @@ import Contact from './pages/Contact.jsx'
 import NotFound from './pages/NotFound.jsx'
 
 export default function App() {
+  const { pathname } = useLocation()
+
+  // Automatically scroll to top whenever the page changes
+  useEffect(() => {
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: 'smooth',
+    })
+  }, [pathname])
+
   return (
     <>
       <VisitTracker />
+
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/search" element={<Search />} />
@@ -35,8 +50,10 @@ export default function App() {
         <Route path="/person/:id" element={<Person />} />
         <Route path="/diary" element={<Diary />} />
         <Route path="/watchlist" element={<Watchlist />} />
-        {/* The header link says "Watchlists". Until the curated lists exist, it opens your own watchlist. */}
+
+        {/* The header link says "Watchlists". */}
         <Route path="/watchlists" element={<Watchlist />} />
+
         <Route path="/interested" element={<Interested />} />
         <Route path="/lists" element={<Lists />} />
         <Route path="/lists/:id" element={<ListDetail />} />
